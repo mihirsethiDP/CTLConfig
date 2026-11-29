@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="user.css?v=4">
+<link rel="stylesheet" href="user.css?v=5">
 </head>
 <body>
 
@@ -26,15 +26,31 @@
 
 <main class="pg-wrap">
 
+<section class="pg-new" aria-labelledby="new-h">
+  <h2 id="new-h">Simpler, 29 Nov</h2>
+  <ul>
+    <li><b>Process, not unit process.</b> On these screens a unit process is called a process. Stage means one of the six stages and nothing else.</li>
+    <li><b>Filter chips on every list.</b> One row above the list, a tick on what is chosen, a count on each chip, Clear first.</li>
+    <li><b>Chips for every fact.</b> Severity, criticality, stage, kind of work, status, due time, counts and running state are chips, in the same order everywhere.</li>
+    <li><b>Search that works.</b> It finds stages, processes and equipment, opens the one you tap, and stays off until two characters are typed.</li>
+    <li><b>Search in four languages.</b> Type in English, Hindi, Marathi or Tamil, whatever language the screens are in.</li>
+    <li><b>A plant selector.</b> Only for a person assigned to more than one plant. With one plant there is nothing to choose and nothing is shown.</li>
+    <li><b>An assistant.</b> It says what is most pressing and why, and answers questions about the plant the person is in.</li>
+  </ul>
+</section>
+
 <section class="pg-how" id="how" aria-labelledby="how-h">
   <h2 id="how-h">How to review</h2>
-  <p>Six stops, in the order a day runs. Each opens the screens for that stop, and says which console setting drives them. The phone at the top is live: tap through it, or jump it to any stop.</p>
+  <p>Nine stops. Each opens the screens for that stop, and says which console setting drives them. The phone at the top is live: tap through it, or jump it to any stop.</p>
   <ol>
-    <li><a href="#s-today"><b>Today at the plant</b><span>Driven by the structure (unit processes and their equipment) and each one's criticality.</span></a></li>
+    <li><a href="#s-today"><b>Today at the plant</b><span>Driven by the structure (stages, processes and their equipment) and each one's criticality.</span></a></li>
+    <li><a href="#s-find"><b>Find it: search and filter chips</b><span>Driven by the structure, and by the names kept per language.</span></a></li>
     <li><a href="#s-task"><b>A task and its flow</b><span>Driven by the task lines the plant accepted and the flow linked to each task in the library.</span></a></li>
     <li><a href="#s-issue"><b>An alert becomes an issue</b><span>Driven by the limits and times on a reading, and the severity of the limit crossed.</span></a></li>
     <li><a href="#s-fix"><b>The fix flow</b><span>Driven by the root causes of the issue and the fix flow each cause carries.</span></a></li>
     <li><a href="#s-lead"><b>What the Lead sees</b><span>Driven by the criticality timelines (late tasks) and the severity timelines (issues not started).</span></a></li>
+    <li><a href="#s-plants"><b>Several plants</b><span>Driven by the plants a person is assigned to. One plant: no selector.</span></a></li>
+    <li><a href="#s-ask"><b>The assistant</b><span>Driven by everything the console holds for the one plant, and nothing outside it.</span></a></li>
     <li><a href="#s-lang"><b>Language</b><span>Driven by the operator text kept per language: English, Hindi, Marathi, Tamil.</span></a></li>
   </ol>
 </section>
@@ -47,22 +63,27 @@
   <div class="us-ph"><div class="us-app" id="us-live"></div></div>
   <div class="pg-side">
     <h2>The live phone</h2>
-    <p>Tap through it as the Operator would: open a task and do its steps, open an issue, pick what you found and follow the fix. What you do here stays on this page; it is not written to the plant.</p>
+    <p>Tap through it as the person would: open a task and do its steps, open an issue, pick what you found and follow the fix, search, filter, ask the assistant. What you do here stays on this page; it is not written to the plant.</p>
     <div class="pg-card">
       <div class="pg-ctl">
-        <div class="pg-f"><span>Signed in as</span><span class="pg-seg" role="group" aria-label="Signed in as"><button type="button" data-role="op" aria-pressed="true">Operator</button><button type="button" data-role="lead" aria-pressed="false">Lead</button></span></div>
+        <div class="pg-f"><span>Signed in as</span><span class="pg-seg" role="group" aria-label="Signed in as"><button type="button" data-role="op" aria-pressed="true">Operator</button><button type="button" data-role="lead" aria-pressed="false">Lead</button><button type="button" data-role="senior" aria-pressed="false">Senior Lead</button></span></div>
+        <div class="pg-f"><span>Plants assigned to them</span><span class="pg-seg" role="group" aria-label="Plants assigned to them"><button type="button" data-many="0" aria-pressed="true">One</button><button type="button" data-many="1" aria-pressed="false">Several</button></span></div>
         <label>Language<select id="us-lang" aria-label="Language of the screens"></select></label>
       </div>
+      <p class="pg-ctl-n">With one plant the top of the phone shows its name. With several, the name becomes a button that opens the list. A Senior Lead is a Lead across several plants, and sees what is open at each.</p>
     </div>
     <div class="pg-card">
       <span class="pg-k">Jump the phone to</span>
       <div class="pg-jumps">
         <button type="button" class="pg-btn" data-jump="today">1 · Today</button>
-        <button type="button" class="pg-btn" data-jump="taskStart">2 · A task and its flow</button>
-        <button type="button" class="pg-btn" data-jump="issueOpen">3 · An alert becomes an issue</button>
-        <button type="button" class="pg-btn" data-jump="fixStep">4 · The fix flow</button>
-        <button type="button" class="pg-btn" data-jump="lead">5 · What the Lead sees</button>
-        <button type="button" class="pg-btn" data-jump="lang">6 · Language</button>
+        <button type="button" class="pg-btn" data-jump="search">2 · Find it</button>
+        <button type="button" class="pg-btn" data-jump="taskStart">3 · A task and its flow</button>
+        <button type="button" class="pg-btn" data-jump="issueOpen">4 · An alert becomes an issue</button>
+        <button type="button" class="pg-btn" data-jump="fixStep">5 · The fix flow</button>
+        <button type="button" class="pg-btn" data-jump="lead">6 · What the Lead sees</button>
+        <button type="button" class="pg-btn" data-jump="plants">7 · Several plants</button>
+        <button type="button" class="pg-btn" data-jump="ask">8 · The assistant</button>
+        <button type="button" class="pg-btn" data-jump="lang">9 · Language</button>
         <button type="button" class="pg-btn q" data-reset="1">Start again</button>
       </div>
     </div>
@@ -76,46 +97,109 @@
 <div id="us-gallery"></div>
 </div>
 
+<section class="pg-rules" aria-labelledby="rules-h">
+  <h2 id="rules-h">The rules these screens follow</h2>
+  <p>Written so they can be built the same way on every list, and tested.</p>
+  <div class="pg-notes">
+    <div class="pg-card">
+      <h3>Filter chips</h3>
+      <ul>
+        <li>One row, directly above the list it filters. It scrolls sideways and never wraps, and stays in view while the list scrolls.</li>
+        <li>A chip is a switch. Tap to apply, tap again to remove. A chosen chip is filled and carries a tick, so colour is never the only sign.</li>
+        <li>Chips of one group add up: Major or Emergency. Groups narrow each other: Major, and Not started. A thin line separates the groups.</li>
+        <li>Each chip carries the count it would show. A chip that would show nothing is not offered, and a group with one choice is left out.</li>
+        <li>Clear comes first in the row once anything is chosen, and the list says "Showing 3 of 23".</li>
+        <li>An empty result says so and offers Clear filters.</li>
+        <li>The choice is kept while the person moves around the app, and dropped when they change plant.</li>
+        <li>A chip is 36 px tall with a 44 px touch area.</li>
+      </ul>
+    </div>
+    <div class="pg-card">
+      <h3>Chips that carry a fact</h3>
+      <ul>
+        <li>They are labels, not buttons, and look different from filter chips: smaller, no border, no tick.</li>
+        <li>Severity is a filled pill. Criticality is an outlined pill. Everything else is a small tag.</li>
+        <li>Always in one order: what it is or its state, where it is, its criticality, then counts and times.</li>
+        <li>Only facts that change what a person does next.</li>
+      </ul>
+    </div>
+    <div class="pg-card">
+      <h3>Search</h3>
+      <ul>
+        <li>It looks inside the plant the person is in: its stages, its processes and its equipment.</li>
+        <li>It stays off until two characters are typed. Before that the Search button is greyed and a line says why. Spaces do not count.</li>
+        <li>From two characters the results follow each keystroke, grouped by level, best match first, with the typed letters marked.</li>
+        <li>Every typed word must match. "mbbr1" finds MBBR-1. Tapping a result opens it; tapping a stage shows its processes on Overview.</li>
+        <li>It matches the tag, the plant's own name and the library type, in English, Hindi, Marathi and Tamil, whatever the screen language. Where the match was in another language, the row says which word matched.</li>
+        <li>A plant's own names are written in English only. A word list maps common Hindi, Marathi and Tamil words to them ("फीड पंप" finds Filter Feed Pump).</li>
+        <li>A person with several plants also finds a plant by its name.</li>
+        <li>The last five searches are offered when the field is empty. Nothing found offers the assistant.</li>
+      </ul>
+    </div>
+    <div class="pg-card">
+      <h3>The plant selector</h3>
+      <ul>
+        <li>One assigned plant: the name is plain text. Nothing to tap, no empty list.</li>
+        <li>More than one: the name on Overview is a button that opens the list. On the other screens a small label says which plant they belong to.</li>
+        <li>The list shows only the plants the person is assigned to, each with its kind and whether it is Live.</li>
+        <li>What is open at each plant is shown to a Senior Lead only, as the roles model has it. Others open one plant at a time.</li>
+        <li>Choosing a plant returns to Overview and drops filters, search and the assistant's conversation, so nothing from one plant shows in another.</li>
+      </ul>
+    </div>
+    <div class="pg-card">
+      <h3>The assistant</h3>
+      <ul>
+        <li>It knows one plant at a time: the one the person is in. It is never told about plants the person is not assigned to.</li>
+        <li>It answers only from what the console holds for that plant and its readings, and each answer names where it came from. Where it does not know, it says so.</li>
+        <li>It reads only. It never accepts, closes, changes or sends anything. Where there is something to do it gives the button that opens the screen, and the person acts there.</li>
+        <li>Most pressing is worked out, not guessed: an issue by its severity, then the criticality of where it is, then whether anyone has started and how soon the next person is told. A late task by how late it is against its criticality.</li>
+        <li>For a Lead, most pressing is what has slipped: issues nobody started, and tasks that are late.</li>
+        <li>It answers in the language of the screens, and a question can be typed in any of the four.</li>
+        <li>Opened from a process, a piece of equipment, an issue or a task, it offers questions about that one.</li>
+      </ul>
+    </div>
+    <div class="pg-card">
+      <h3>What the assistant is in this prototype</h3>
+      <ul>
+        <li>There is no language model behind it here. A question is matched to one of seventeen things it can answer, by the words it holds, and the answer is put together from the plant's set-up.</li>
+        <li>The product would put a language model in the same place, held to the same data and the same rule of reading only.</li>
+        <li>To decide for the build: which model and where it runs, how the plant's data is handed to it, what is kept of a conversation and for how long, and what it may read beyond the set-up (past issues, trends, documents).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
 <section class="pg-notes" aria-label="Notes for the reviewer">
   <div class="pg-card">
-    <h2>Words changed from the search and navigation design</h2>
+    <h2>Words on these screens</h2>
     <dl>
-      <div><dt>The row label "Stage" in search results</dt><dd>Unit process</dd></div>
-      <div><dt>"5 stages in flow order" on the plant page</dt><dd>"… unit processes in flow order", counted from the plant's structure</dd></div>
-      <div><dt>"Search plant, stage or equipment"</dt><dd>Plant, unit process or equipment</dd></div>
-      <div><dt>"has no stage or equipment called …"</dt><dd>Nothing matches "…"</dd></div>
-      <div><dt>Names such as Preliminary, Secondary treatment, Aeration</dt><dd>The plant's own unit processes, by tag and library type</dd></div>
+      <div><dt>Unit process</dt><dd>Process</dd></div>
+      <div><dt>"23 unit processes in flow order"</dt><dd>"Processes · 23", with the stage named wherever it changes</dd></div>
+      <div><dt>"Plant, unit process or equipment"</dt><dd>"Stage, process or equipment"</dd></div>
+      <div><dt>"Running normally"</dt><dd>"Nothing open": the screen knows there is no open issue, not that it is running</dd></div>
+      <div><dt>"Needs you now"</dt><dd>"Most pressing now", one thing, with the reason</dd></div>
     </dl>
+    <p style="margin:10px 0 0;color:var(--ink-2)">Stage means one of the six stages: Preliminary, Primary, Secondary/Biological, Tertiary, Utility, Sludge handling. The console keeps saying unit process.</p>
   </div>
   <div class="pg-card">
-    <h2>Kept from that design</h2>
+    <h2>Simpler than before</h2>
     <ul>
-      <li>Search looks inside the plant you are in, and says so in a strip under the field.</li>
-      <li>A result shows the match plus one level below it, and each item once.</li>
-      <li>Typed letters are marked in the rows that matched. Two letters is the least.</li>
-      <li>The bar at the bottom: Overview, Issues, Tasks, Report.</li>
-      <li>Back is an arrow at the top left, 44 px.</li>
+      <li>Overview opens on one thing to do, not three tiles and two rows.</li>
+      <li>The Lead has the same Overview as everyone, plus what is slipping. The timeline of each is one tap away, not open by default.</li>
+      <li>Search results are flat lists by level, not a tree.</li>
+      <li>A piece of equipment has its own screen, the same shape as a process.</li>
+      <li>A problem can be reported from the process or the equipment it is on, without picking the place again.</li>
     </ul>
   </div>
   <div class="pg-card">
-    <h2>Added, because the console now sets it</h2>
+    <h2>Not built here</h2>
     <ul>
-      <li>Criticality beside every unit process, piece of equipment, task and issue. Severity stays a separate label.</li>
-      <li>Sensors on a pipe are listed with the unit process they take part in.</li>
-      <li>A task's kind: routine check, routine work, manual testing, preventive maintenance, calibration, condition-based.</li>
-      <li>The step-by-step screen, shared by a task's flow and an issue's fix flow.</li>
-      <li>The Lead's view of what is late, with the times that got it there.</li>
-    </ul>
-  </div>
-  <div class="pg-card">
-    <h2>Not rebuilt here</h2>
-    <ul>
-      <li>The list of all plants and its filter chips, for people with several plants.</li>
-      <li>Voice search, the sheet that changes where search looks, loading and no-signal states.</li>
+      <li>Voice, for search or for the assistant.</li>
+      <li>Loading and no-signal states.</li>
       <li>Diagnostic flows: this build has the person pick the cause, then follow its fix flow.</li>
-      <li>Sign-in and who may see what: that comes with the roles work.</li>
+      <li>Sign-in, and who is assigned to which plant: that comes with the roles work. The switches beside the phone stand in for it.</li>
+      <li>Hindi, Marathi or Tamil typed in Latin letters, beyond a few common words.</li>
     </ul>
-    <p style="margin:10px 0 0;color:var(--ink-2)">Their wording follows the same one change: a unit process is never called a stage.</p>
   </div>
 </section>
 
@@ -125,6 +209,6 @@
 </main>
 
 <script>window.V7_NO_V6_SHELL = true; window.V7_VARIANT = '1'; window.V7_BUILD = '3';</script>
-<script src="loader.js?v=7"></script>
+<script src="loader.js?v=8"></script>
 </body>
 </html>
