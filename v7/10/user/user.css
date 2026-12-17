@@ -318,12 +318,13 @@ button { font: inherit; color: inherit; }
   .pg-where { white-space: normal; }
 }
 
-/* ── v7/10: "Every fix has one" on the review page ───────────────────────────────────────────────────────── */
+/* ── v7/10: "Every fix step has one" on the review page ───────────────────────────────────────────────────────── */
 .pg-new.pg-old { border-color: var(--line); background: var(--surface); }
 .pg-lib { margin: 48px 0 0; scroll-margin-top: 12px; }
 .pg-lib > header h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
 .pg-lib > header p { margin: 4px 0 18px; color: var(--ink-2); max-width: 86ch; }
-.pg-lib-b { display: grid; grid-template-columns: 348px minmax(0, 1fr); gap: 28px; align-items: start; }
+.pg-lib-b { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.pg-lib-v { position: sticky; top: 12px; }
 .pg-lib-f { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .pg-lib-f select { width: 100%; min-height: 46px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; }
 .pg-lib a.pg-btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
@@ -331,6 +332,9 @@ button { font: inherit; color: inherit; }
 .pg-how-t table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 13px; }
 .pg-how-t th { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line-2); font-size: 12px; color: var(--ink-3); font-weight: 600; white-space: nowrap; }
 .pg-how-t td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.pg-how-t tbody tr { cursor: pointer; } .pg-how-t tbody tr:hover td { background: var(--surface-2); } .pg-how-t tbody tr.is-on td { background: var(--accent-tint); }
+.pg-how-t td:first-child { padding-left: 8px; } .pg-how-t th:first-child { padding-left: 8px; }
 .pg-how-t td:first-child { min-width: 220px; } .pg-how-t td b { display: inline-block; min-width: 20px; color: var(--accent-strong); }
 .pg-dim { color: var(--ink-3); font-size: 12px; }
-@media (max-width: 900px) { .pg-lib-b { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .pg-lib-b { grid-template-columns: 1fr; } .pg-lib-v { position: static; } }
+.us-run .us-vid { margin: 0; }

@@ -1,13 +1,13 @@
-/* v7/10 · user/walk.js — a walkthrough for every fix, made from the fix flow's own steps.
+/* v7/10 · user/walk.js — a short video for every step of a fix, made from the fix flow's own steps.
    Nothing is filmed and nothing is written twice. For each step of a flow this file works out:
    - where it happens (the set: taken from the equipment the issue is on, else from the types the flow is written for);
    - which part it is about (from the words of the step, or the kind of reading it asks for);
    - what is done there (lock out, clean, turn, read, wait, photograph and so on, from the step's kind and its first verb);
    - how the picture has changed by then (locked out, stopped, filter lifted, rags cleared), carried from step to step.
-   So a flow that is edited, or written tomorrow, has its walkthrough the moment it is saved, in step with its version.
-   The person takes part: on some steps the picture stops and asks them to tap the part ("Where do you lock out?"), a few
-   steps carry a quick check written for that flow (CHECKS), and a fix of three steps or more ends on "Which comes first?".
-   window.US_WALK = { isFix, script, tile, html, open, reduce, host, mount, secs, CHECKS, PLAY_MS } */
+   So a flow that is edited, or written tomorrow, has its videos the moment it is saved, in step with its version.
+   17 Dec: a video is only something to refer to. On the phone a fix step carries one quiet button, "Watch how"; asked for,
+   the step's video shows under it. Nothing waits on it and the person is asked nothing: the step is done on the step.
+   window.US_WALK = { isFix, script, clip, inline, mount, EN } */
 (function () {
   'use strict';
   const W = window; const ART = () => W.US_ART;
@@ -16,7 +16,6 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const plain = (h) => String(h == null ? '' : h).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
   const lc = (t) => String(t || '').toLowerCase();
-  const PLAY_MS = 5600;            /* how long one step plays */
 
   /* ── where a fix happens ─────────────────────────────────────────────────────────────────────────────── */
   const FAMILY = [
@@ -190,172 +189,51 @@
       const extra = HUD[x.act] ? null : step.approve ? 'sign' : /tell the lead|tell the client/.test(x.t) ? 'tell' : null;
       const sh = { i, set: x.sv.set, v: x.sv.v, opt: x.sv.opt, focus: x.p, own: x.own, act: x.act, dir: x.dir, extra, st: snap(s), zoom: ['water', 'vessel', 'tonner', 'cabinet', 'feeders', 'meters'].includes(x.p) ? 1.3 : 1.75 };
       settle(s); return sh; });
-    /* 4. where the person takes part */
-    const moments = {}; const lab = (sh) => safe(() => A.LABEL[sh.set][sh.focus], null); const checks = CHECKS[flow.id] || {};
-    const canTap = (sh) => !!lab(sh) && sh.own && !['wait', 'tell', 'sign', 'note', 'judge', 'photo', 'sample'].includes(sh.act);
-    const want = []; const add = (sh) => { if (sh && !want.includes(sh.i) && !checks[sh.i + 1] && want.length < (steps.length <= 2 ? 1 : 2)) want.push(sh.i); };
-    add(shots.find((sh) => sh.act === 'lock' && canTap(sh))); add(shots.find((sh) => sh.act === 'read' && steps[sh.i].sensorKind && canTap(sh))); add(shots.find((sh) => canTap(sh) && sh.act !== 'do'));
-    want.forEach((i) => { const sh = shots[i]; const pts = A.parts(sh.set, sh.v); const f = pts[sh.focus]; const names = A.LABEL[sh.set];
-      const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); const pool = Object.keys(names).filter((k) => pts[k] && k !== sh.focus && far(pts[k], f) >= 58);
-      const picks = []; pool.sort((a, b) => far(pts[b], f) - far(pts[a], f)); if (pool[0]) picks.push(pool[0]);
-      const second = pool.filter((k) => k !== picks[0] && far(pts[k], pts[picks[0]]) >= 58 && names[k] !== names[picks[0]])[0]; if (second) picks.push(second);
-      if (!picks.length) return;
-      const spots = [sh.focus].concat(picks).sort((a, b) => (pts[a][0] - pts[b][0]) || (pts[a][1] - pts[b][1])).map((p) => ({ p, label: names[p], ok: p === sh.focus }));
-      moments[i] = { kind: 'tap', q: sh.act === 'lock' ? 'Where do you lock out?' : sh.act === 'read' ? 'Where is this reading taken?' : 'Where is this step done?', spots, hint: sh.act === 'lock' ? 'Lock out at the isolator, before touching the equipment.' : '' }; });
-    Object.keys(checks).forEach((n) => { const i = +n - 1; if (steps[i]) moments[i] = Object.assign({ kind: 'pick' }, checks[n]); });
-    let end = null;
-    if (steps.length >= 3) { const a = shots.findIndex((sh) => sh.act === 'lock'); const x = a >= 0 && a < steps.length - 1 ? a : 0; const y = a >= 0 && a < steps.length - 1 ? a + 1 : steps.length - 1;
-      const flip = (flow.id.length + steps.length) % 2 === 1; end = { opts: flip ? [y, x] : [x, y], ok: flip ? 1 : 0, first: x }; }
-    return (CACHE[key] = { shots, moments, end, n: steps.length });
+    return (CACHE[key] = { shots, n: steps.length });
   }
-  /* a quick check written for one step of one flow. The words are the library's own: shown in English, marked, until translated */
-  const CHECKS = {
-    f_motor_trip: { 5: { q: 'The overload trips again after one reset. What now?', opts: ['Reset it again', 'Stop and raise a repair'], ok: 1, why: 'A second trip is a repair, not a reset.' } },
-    f_pump_lift: { 2: { q: 'How many people lift the pump?', opts: ['One', 'Two'], ok: 1, why: 'Two people: one guides the pump on the rails.' } },
-    f_cl_leak: { 1: { q: 'What comes before going in?', opts: ['Canister mask on', 'Close the tonner valve'], ok: 0, why: 'Mask first. Everyone else stays out and upwind.' } },
-    f_bulking_control: { 4: { q: 'Where does the hypochlorite go?', opts: ['Into the basin', 'Into the return sludge line'], ok: 1, why: 'Only the return sludge line. Never the basin.' } },
-    f_foam_control: { 2: { q: 'Where does the skimmed foam go?', opts: ['To the scum pit', 'Back to the basin'], ok: 0, why: 'To the scum pit. Returned foam comes straight back.' } },
-    f_mcc_reset: { 3: { q: 'When do you reset?', opts: ['Straight away', 'Once, after the cause is known'], ok: 1, why: 'Once only, and only after the cause is known.' } },
-    f_blower: { 5: { q: 'How far should the belt give under your thumb?', opts: ['About 10 mm', 'About 40 mm'], ok: 0, why: '10 mm. More than that and the belt is slipping.' } },
-    f_power_restore: { 2: { q: 'What do you restart first?', opts: ['Dosing', 'Pumps'], ok: 1, why: 'Pumps, then blowers, then dosing.' } },
-    f_poly_jar_test: { 2: { q: 'How is the polymer added?', opts: ['All at once', 'In steps, stirring each time'], ok: 1, why: 'In steps, so you see the dose where flocs form.' } },
-  };
 
-  /* a flow is walked through when a root cause names it as its fix, or the library files it under Fix */
+  /* a flow has videos when a root cause names it as its fix, or the library files it under Fix */
   function isFix(flow, causes) { return !!flow && flow.kind !== 'diagnostic' && arr(flow.steps).length > 0 && (flow.use === 'fix' || arr(causes).some((c) => c && c.fix === flow.id)); }
-  function secs(flow, ctx) { const sc = script(flow, ctx); return Math.round((sc.n * PLAY_MS / 1000 + Object.keys(sc.moments).length * 4 + (sc.end ? 4 : 0)) / 5) * 5; }
-  const long = (L, s) => (s < 90 ? L.T('About {n} seconds', { n: s }) : L.T('About {t}', { t: L.durMin(Math.round(s / 60)) }));
 
-  /* ── the words a scene carries, and the scene itself ─────────────────────────────────────────────────── */
-  function shotOf(flow, i, L, ctx, phase, Wk) {
-    const sc = script(flow, ctx); const sh = sc.shots[i]; const step = flow.steps[i]; const m = sc.moments[i]; const lab = {};
+  /* ── one step's video: the few words the picture carries, and the picture ────────────────────────────── */
+  function clip(flow, i, L, ctx) {
+    const sh = script(flow, ctx).shots[i]; if (!sh) return ''; const step = flow.steps[i]; const lab = {};
     if (sh.act === 'wait') lab.main = step.minutes ? plain(L.durMin(step.minutes)) : '';
     if (sh.act === 'read') lab.main = step.sensorKind ? plain(safe(() => ctx.unitOf(step.sensorKind), '') || '') : '';
     if (sh.act === 'tell' || sh.act === 'sign' || sh.extra) lab.main = plain(L.T('Lead'));
-    const o = Object.assign({}, sh, { phase, lab, tag: (ctx && ctx.tag) || '' });
-    if (phase === 'q' && m && m.kind === 'tap') o.spots = m.spots.map((p) => ({ p: p.p, label: plain(L.T(p.label)), miss: !!(Wk && Wk.miss && Wk.miss[p.p]), hit: !!(Wk && Wk.tries >= 2 && p.ok) }));
-    return o;
+    return ART().scene(Object.assign({}, sh, { lab, tag: (ctx && ctx.tag) || '' }));
   }
   const IC = {
-    play: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
-    pause: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>',
-    prev: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    next: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    x: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
+    x: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     again: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5v4h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    hand: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10l5.2 1.2a2 2 0 0 1 1.5 2.3l-.8 4.3A3 3 0 0 1 15 20h-3.2a3 3 0 0 1-2.4-1.2L6 14.2a1.4 1.4 0 0 1 2.1-1.8z" fill="currentColor"/></svg>',
-    ok: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    next: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
-  const needs = (L, s) => [s.photo === 'required' ? L.T('A photo is needed') : s.photo ? L.T('Photo (optional)') : '', s.type === 'reading' ? L.T('Enter the reading') : '', s.type === 'question' ? L.T('Answer yes or no') : '', s.type === 'wait' && s.minutes ? L.T('Wait {n} minutes', { n: esc(s.minutes) }) : '', s.approve ? L.T('The Lead signs this step') : ''].filter(Boolean);
 
-  /* the small picture on a fix step that opens the walkthrough */
-  function tile(flow, i, L, ctx) {
-    const sc = script(flow, ctx); const m = sc.moments[i]; const pic = ART().scene(Object.assign(shotOf(flow, i, L, ctx, m ? 'q' : 'end', null), { spots: [], quiet: true }));   /* the picture as the step finds it: it does not give the tap away */
-    return `<div class="us-wkt"><button type="button" class="us-wkt-b" data-act="wt-open" data-mode="one"><span class="us-wkt-pic wt-still${m ? '' : ' wt-end'}">${pic}<span class="us-wkt-play">${IC.play}</span></span>`
-      + `<span class="us-wkt-t"><b>${L.T('Watch this step')}</b><span class="us-wkt-s">${L.T('About {n} seconds', { n: Math.round(PLAY_MS / 1000) })}${m ? ` · ${L.T('You take part')}` : ''}</span></span></button>`
-      + (sc.n > 1 ? `<button type="button" class="us-lnk us-wkt-all" data-act="wt-open" data-mode="all">${L.T('Watch the whole fix')} · ${L.T('{n} steps', { n: sc.n })} · ${long(L, secs(flow, ctx))}</button>` : '') + '</div>';
+  /* on a fix step of the phone: one button. Asked for, the step's video shows under it and plays once; the round button on the
+     picture plays it again. The choice stays as the person left it from step to step. o = { open, still } */
+  function inline(flow, i, L, ctx, o) {
+    o = o || {}; if (!script(flow, ctx).shots[i]) return '';
+    return `<div class="us-vid${o.open ? ' is-open' : ''}"><button type="button" class="us-vid-b" data-act="wt-toggle" aria-expanded="${!!o.open}">${o.open ? IC.x : IC.play}<span>${L.T(o.open ? 'Hide the video' : 'Watch how')}</span></button>`
+      + (o.open ? `<div class="us-vid-pic${o.still ? ' wt-still' : ''}" role="img" aria-label="${L.T('Video of this step')}">${clip(flow, i, L, ctx)}<button type="button" class="us-vid-r" data-act="wt-again" aria-label="${L.T('Play again')}">${IC.again}</button></div>` : '') + '</div>';
   }
 
-  /* the player */
-  function html(flow, Wk, L, ctx, o) {
-    o = o || {}; const sc = script(flow, ctx); const n = sc.n; const i = Math.max(0, Math.min(Wk.i, n - 1)); const step = flow.steps[i]; const m = sc.moments[i];
-    const segs = `<div class="wt-segs" role="tablist" aria-label="${L.T('Steps')}">${flow.steps.map((s, k) => `<button type="button" role="tab" class="wt-seg${Wk.fin || k < i ? ' is-done' : k === i ? ' is-on' : ''}" data-act="wt-go" data-i="${k}" aria-selected="${!Wk.fin && k === i}" aria-label="${L.T('Step {n} of {m}', { n: k + 1, m: n })}"><span></span></button>`).join('')}</div>`;
-    const head = `<div class="wt-head"><span class="wt-ttl">${L.N(String(flow.name).replace(/^Fix:\s*/i, ''))}</span>${o.noClose ? '' : `<button type="button" class="wt-ib" data-act="wt-x" aria-label="${L.T('Close')}">${IC.x}</button>`}</div>`;
-    if (Wk.fin) {
-      const e = sc.end; const pk = Wk.endPick; const right = e && pk === e.ok;
-      const check = e ? `<div class="wt-mo"><p class="wt-mo-k">${IC.hand}<span>${L.T('Quick check')}</span></p><p class="wt-mo-q">${L.T('Which comes first?')}</p><div class="wt-opts">${e.opts.map((si, k) => `<button type="button" class="wt-opt${pk === k ? (k === e.ok ? ' is-ok' : ' is-no') : ''}" data-act="wt-end-pick" data-k="${k}" aria-pressed="${pk === k}">${L.N(flow.steps[si].text)}</button>`).join('')}</div>${pk == null ? '' : `<p class="wt-fb ${right ? 'is-ok' : 'is-no'}" role="status">${right ? IC.ok : ''}${L.T(right ? 'Right. That is step {n}.' : 'Not yet. Step {n} comes first.', { n: e.first + 1 })}</p>`}</div>` : '';
-      return `<section class="us-wk is-fin${o.still ? ' wt-still' : ''}" role="dialog" aria-modal="true" aria-label="${L.T('Walkthrough')}" data-wk><div class="wt-top">${segs}${head}</div><div class="wt-finb"><div class="wt-fin-i">${IC.ok}</div><h3>${L.T('That is the whole fix.')}</h3><p>${L.T('{n} steps', { n })} · ${L.N(String(flow.name).replace(/^Fix:\s*/i, ''))}</p>${check}</div>`
-        + `<div class="wt-ctl wt-ctl-2"><button type="button" class="us-btn wt-b" data-act="wt-again">${IC.again} ${L.T('Watch again')}</button>${o.noClose ? '' : `<button type="button" class="us-btn us-primary" data-act="wt-x">${L.T('Back to the fix')}</button>`}</div></section>`;
-    }
-    const phase = Wk.idle ? 'end' : Wk.phase; const q = phase === 'q' && m;
-    const pic = ART().scene(Wk.idle && m ? Object.assign(shotOf(flow, i, L, ctx, 'q', null), { spots: [], quiet: true }) : shotOf(flow, i, L, ctx, q ? 'q' : phase, Wk));
-    const chips = needs(L, step).map((t) => `<span class="wt-chip">${t}</span>`).join('');
-    let mo = '';
-    if (q && m.kind === 'tap') {
-      const fb = Wk.tries >= 2 ? `<p class="wt-fb is-show" role="status">${L.T('It is here. Tap it to go on.')}</p>` : Wk.tries ? `<p class="wt-fb is-no" role="status">${L.T('Not there. Look again.')}${m.hint ? ' ' + L.T(m.hint) : ''}</p>` : '';
-      mo = `<div class="wt-mo"><p class="wt-mo-k">${IC.hand}<span>${L.T('Your turn')}</span></p><p class="wt-mo-q">${L.T(m.q)}</p><p class="wt-mo-s">${L.T('Tap it in the picture, or pick its name.')}</p><div class="wt-opts wt-opts-n">${m.spots.map((p, k) => `<button type="button" class="wt-opt${Wk.miss && Wk.miss[p.p] ? ' is-no' : Wk.tries >= 2 && p.ok ? ' is-ok' : ''}" data-act="wt-tap" data-p="${esc(p.p)}"${Wk.miss && Wk.miss[p.p] ? ' disabled' : ''}><span class="wt-opt-n">${k + 1}</span>${L.T(p.label)}</button>`).join('')}</div>${fb}</div>`;
-    }
-    if (q && m.kind === 'pick') {
-      const fb = Wk.tries ? `<p class="wt-fb is-no" role="status">${L.T('Not that one.')} ${L.N(m.why)}</p>` : '';
-      mo = `<div class="wt-mo"><p class="wt-mo-k">${IC.hand}<span>${L.T('Quick check')}</span></p><p class="wt-mo-q">${L.N(m.q)}</p><div class="wt-opts">${m.opts.map((t, k) => `<button type="button" class="wt-opt${Wk.miss && Wk.miss[k] ? ' is-no' : ''}" data-act="wt-pick" data-k="${k}"${Wk.miss && Wk.miss[k] ? ' disabled' : ''}>${L.N(t)}</button>`).join('')}</div>${fb}</div>`;
-    }
-    const good = !q && m && Wk.done[i] && Wk.good ? `<p class="wt-fb is-ok" role="status">${IC.ok}${L.T('Right.')}${m.kind === 'pick' ? ' ' + L.N(m.why) : ''}</p>` : '';
-    const zones = q ? '' : `<button type="button" class="wt-zone wt-zone-l" data-act="wt-prev" aria-label="${L.T('Previous step')}"${i === 0 ? ' disabled' : ''}></button><button type="button" class="wt-zone wt-zone-r" data-act="wt-next" aria-label="${L.T('Next step')}"></button>`;
-    const big = Wk.idle ? `<button type="button" class="wt-start" data-act="wt-start" aria-label="${L.T('Play')}">${IC.play}</button>` : !q && phase === 'play' ? `<span class="wt-big" aria-hidden="true">${i + 1}</span>` : '';
-    const ended = phase === 'end' && !Wk.idle;
-    const ctl = ended && Wk.mode === 'one'
-      ? `<div class="wt-ctl wt-ctl-2"><button type="button" class="us-btn wt-b" data-act="wt-again">${IC.again} ${L.T('Watch again')}</button>${o.noClose ? `<button type="button" class="us-btn us-primary" data-act="wt-next">${L.T('Next step')}</button>` : `<button type="button" class="us-btn us-primary" data-act="wt-x">${L.T('Back to the step')}</button>`}</div>`
-      : `<div class="wt-ctl"><button type="button" class="wt-ib" data-act="wt-prev" aria-label="${L.T('Previous step')}"${i === 0 ? ' disabled' : ''}>${IC.prev}</button>${q ? `<span class="wt-hold">${L.T('Waiting for you')}</span>` : ended ? `<button type="button" class="wt-pp" data-act="wt-again" aria-label="${L.T('Watch again')}">${IC.again}</button>` : `<button type="button" class="wt-pp" data-act="${Wk.idle ? 'wt-start' : 'wt-pause'}" aria-label="${L.T(Wk.paused || Wk.idle ? 'Play' : 'Pause')}" aria-pressed="${!!Wk.paused}">${Wk.paused || Wk.idle ? IC.play : IC.pause}</button>`}<button type="button" class="wt-ib" data-act="wt-next" aria-label="${L.T('Next step')}">${IC.next}</button></div>`;
-    return `<section class="us-wk is-${q ? 'q' : phase}${Wk.paused ? ' is-paused' : ''}${o.still || Wk.idle || ended ? ' wt-still' : ''}${ended || Wk.idle ? ' wt-end' : ''}" role="dialog" aria-modal="true" aria-label="${L.T('Walkthrough')}" data-wk style="--wt-d:${PLAY_MS}ms">`
-      + `<div class="wt-top">${segs}${head}</div><div class="wt-stage">${pic}${zones}${big}</div>`
-      + `<div class="wt-cap"><p class="wt-n">${L.T('Step {n} of {m}', { n: i + 1, m: n })}${chips}</p><p class="wt-text">${L.N(step.text)}</p>${mo}${good}</div>${ctl}</section>`;
-  }
-
-  /* ── what a tap does to the player ───────────────────────────────────────────────────────────────────── */
-  const phaseAt = (Wk, sc, i) => (sc.moments[i] && !Wk.done[i] ? 'q' : 'play');
-  const to = (Wk, sc, i) => { Wk.i = i; Wk.fin = false; Wk.tries = 0; Wk.miss = null; Wk.good = false; Wk.paused = false; Wk.left = null; Wk.phase = phaseAt(Wk, sc, i); };
-  function open(flow, i, mode, ctx, o) { const sc = script(flow, ctx); const Wk = { id: flow.id, i: 0, mode: mode === 'all' ? 'all' : 'one', phase: 'play', done: {}, miss: null, tries: 0, good: false, paused: false, fin: false, endPick: null, left: null, idle: !!(o && o.idle) }; to(Wk, sc, Math.max(0, Math.min(mode === 'all' ? 0 : i || 0, sc.n - 1))); return Wk; }
-  /* returns 'draw' (show it again), 'class' (only paused or not changed), 'close', or null */
-  function reduce(Wk, flow, ctx, name, d) {
-    const sc = script(flow, ctx); d = d || {}; const n = sc.n; const m = sc.moments[Wk.i];
-    if (name === 'wt-x') return 'close';
-    if (name === 'wt-start') { Wk.idle = false; to(Wk, sc, Wk.i); return 'draw'; }
-    if (name === 'wt-tap' || name === 'wt-pick') {
-      if (Wk.fin || Wk.phase !== 'q' || !m) return null;
-      const ok = m.kind === 'tap' ? name === 'wt-tap' && m.spots.some((p) => p.ok && p.p === d.p) : name === 'wt-pick' && +d.k === m.ok;
-      if (ok) { Wk.done[Wk.i] = true; Wk.good = true; Wk.miss = null; Wk.phase = 'play'; Wk.left = null; return 'draw'; }
-      const k = m.kind === 'tap' ? d.p : +d.k; if (m.kind === 'tap' && !m.spots.some((p) => p.p === k)) return null;
-      Wk.miss = Object.assign({}, Wk.miss); Wk.miss[k] = true; Wk.tries++; return 'draw';
-    }
-    if (name === 'wt-end-pick') { if (!Wk.fin || !sc.end) return null; Wk.endPick = +d.k; return 'draw'; }
-    if (name === 'wt-pause') { if (Wk.fin || Wk.phase !== 'play') return null; Wk.paused = !Wk.paused; return 'class'; }
-    if (name === 'wt-again') { if (Wk.fin) { Wk.endPick = null; to(Wk, sc, 0); } else { Wk.phase = 'play'; Wk.paused = false; Wk.left = null; Wk.good = false; } return 'draw'; }
-    if (name === 'wt-go') { const k = +d.i; if (!(k >= 0 && k < n)) return null; to(Wk, sc, k); return 'draw'; }
-    if (name === 'wt-prev') { if (Wk.fin) { to(Wk, sc, n - 1); return 'draw'; } if (Wk.i === 0) return null; to(Wk, sc, Wk.i - 1); return 'draw'; }
-    if (name === 'wt-next' || name === 'wt-auto') {
-      if (Wk.fin) return null;
-      if (name === 'wt-auto' && (Wk.phase !== 'play' || Wk.paused)) return null;
-      if (name === 'wt-auto' && Wk.mode === 'one') { Wk.phase = 'end'; return 'draw'; }
-      if (Wk.i < n - 1) { to(Wk, sc, Wk.i + 1); return 'draw'; }
-      if (Wk.mode === 'all' || name === 'wt-next') { Wk.fin = true; Wk.paused = false; return 'draw'; }
-      Wk.phase = 'end'; return 'draw';
-    }
-    return null;
-  }
-
-  /* the clock behind a player that is on screen: plays a step for PLAY_MS, then moves on. o = { wk(), flow(), ctx(), draw(), root(), close(), still } */
-  function host(o) {
-    let timer = null; const now = () => Date.now(); const stop = () => { if (timer) clearTimeout(timer); timer = null; };
-    function arm() {
-      stop(); const Wk = o.wk(); if (!Wk || o.still || Wk.idle || Wk.paused || Wk.fin || Wk.phase !== 'play') return;
-      const left = Wk.left != null ? Wk.left : PLAY_MS; Wk.t0 = now() - (PLAY_MS - left); Wk.left = null;
-      timer = setTimeout(() => { timer = null; const cur = o.wk(); if (!cur) return; if (reduce(cur, o.flow(), o.ctx(), 'wt-auto')) o.draw(); }, left);
-    }
-    function act(name, d) {
-      const Wk = o.wk(); if (!Wk) return; const was = Wk.paused; const r = reduce(Wk, o.flow(), o.ctx(), name, d);
-      if (r === 'close') { stop(); o.close(); return; }
-      if (r === 'class') { const el = safe(() => o.root(), null);
-        if (Wk.paused && !was) { Wk.left = Math.max(300, PLAY_MS - (now() - (Wk.t0 || now()))); stop(); if (el && el.classList) el.classList.add('is-paused'); else o.draw(); }
-        else if (el && el.classList) { el.classList.remove('is-paused'); arm(); } else o.draw();
-        const b = el && el.querySelector ? el.querySelector('.wt-pp') : null; if (b) { b.innerHTML = Wk.paused ? IC.play : IC.pause; b.setAttribute('aria-pressed', String(!!Wk.paused)); }
-        return; }
-      if (r === 'draw') o.draw();
-    }
-    return { arm, act, stop };
-  }
-
-  /* a player on its own (the console's flow page, the review page): the same pictures, with English words unless told otherwise */
+  /* every step's video of one flow, one at a time: the console's flow page and the review page. o = { L, ctx, i, still, onDraw } */
   const EN = { lang: 'en', miss: 0, T: (t, v) => { let s = esc(t); if (v) Object.keys(v).forEach((k) => { s = s.split('{' + k + '}').join(v[k]); }); return s; }, N: (t) => esc(t), durMin: (m) => (m < 60 ? `${m} min` : m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? 'day' : 'days'}` : `${Math.round(m / 6) / 10} ${m === 60 ? 'hour' : 'hours'}`) };
   function mount(el, flow, o) {
-    o = o || {}; let F = flow; let ctx = o.ctx || {}; let Wk = open(F, o.i || 0, o.mode || 'all', ctx, { idle: o.idle !== false });
-    const L = () => (typeof o.L === 'function' ? o.L() : o.L) || EN;
-    const H = host({ wk: () => Wk, flow: () => F, ctx: () => ctx, still: !!o.still, root: () => el.querySelector('.us-wk'), close: () => { if (o.onClose) o.onClose(); }, draw });
-    function draw() { el.innerHTML = html(F, Wk, L(), ctx, { still: !!o.still, noClose: !o.onClose }); H.arm(); if (o.onDraw) o.onDraw(Wk); }
-    const go = (ev) => { const b = ev.target.closest && ev.target.closest('[data-act]'); if (!b || !el.contains(b) || b.disabled) return false; const d = {}; Array.from(b.attributes).forEach((a) => { if (a.name.indexOf('data-') === 0) d[a.name.slice(5)] = a.value; }); H.act(d.act, d); return true; };
-    if (el.addEventListener) { el.addEventListener('click', (ev) => { if (go(ev) && ev.stopPropagation) ev.stopPropagation(); });   /* the page around it has its own buttons */ el.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.getAttribute && ev.target.getAttribute('role') === 'button') { if (go(ev)) ev.preventDefault(); } }); }
+    o = o || {}; let F = flow; let ctx = o.ctx || {}; let i = o.i || 0; const L = () => (typeof o.L === 'function' ? o.L() : o.L) || EN;
+    function draw() {
+      const n = arr(F.steps).length; i = Math.max(0, Math.min(i, n - 1)); const s = L();
+      el.innerHTML = `<div class="wt-view"><div class="wt-view-pic${o.still ? ' wt-still' : ''}" role="img" aria-label="${s.T('Video of this step')}">${clip(F, i, s, ctx)}<button type="button" class="us-vid-r" data-wt="again" aria-label="${s.T('Play again')}">${IC.again}</button></div>`
+        + `<p class="wt-view-n">${s.T('Step {n} of {m}', { n: i + 1, m: n })}</p><p class="wt-view-t">${s.N(F.steps[i].text)}</p>`
+        + `<div class="wt-view-c"><button type="button" class="wt-view-b" data-wt="prev"${i === 0 ? ' disabled' : ''}>${IC.prev}<span>${s.T('Back')}</span></button><button type="button" class="wt-view-b" data-wt="next"${i >= n - 1 ? ' disabled' : ''}><span>${s.T('Next')}</span>${IC.next}</button></div></div>`;
+      if (o.onDraw) o.onDraw(i);
+    }
+    if (el.addEventListener) el.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-wt]'); if (!b || !el.contains(b) || b.disabled) return; const a = b.getAttribute('data-wt'); if (a === 'prev') i--; if (a === 'next') i++; draw(); });
     draw();
-    return { stop: H.stop, state: () => Wk, act: H.act, set(f, c) { H.stop(); F = f; ctx = c || {}; Wk = open(F, 0, o.mode || 'all', ctx, { idle: o.idle !== false }); draw(); }, draw };
+    return { draw, at: () => i, go(k) { i = +k || 0; draw(); }, set(f, c) { F = f; ctx = c || {}; i = 0; draw(); } };
   }
 
-  W.US_WALK = { isFix, script, tile, html, open, reduce, host, mount, secs, long, CHECKS, PLAY_MS, EN };
+  W.US_WALK = { isFix, script, clip, inline, mount, EN };
 })();

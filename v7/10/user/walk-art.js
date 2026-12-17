@@ -1,8 +1,8 @@
-/* v7/10 · user/walk-art.js — the pictures of a fix walkthrough.
-   A walkthrough is not filmed. Each step of a fix flow is drawn as a short animated scene: the equipment the fix is on, the
+/* v7/10 · user/walk-art.js — the pictures of a fix step's video.
+   A video is not filmed. Each step of a fix flow is drawn as a short animated scene: the equipment the fix is on, the
    part the step is about, and what is done to it. This file holds the drawings only:
    - seven sets (the place a step happens): equipment on a skid, a tank, a screen channel, the MCC, a pipe line, a vessel, the bench;
-   - the parts of each set, with where they sit, so a scene can point at one and a person can be asked to tap it;
+   - the parts of each set, with where they sit, so a scene can move in on one;
    - the motions (lock out, clean, turn, read, wait, photograph and so on) that play over a part.
    Every scene is one SVG, 320 by 300. Motion is CSS only (walk.css): an element's drawn state is how the step ENDS, and the
    animation runs up to it, so a scene with motion switched off still shows the step done.
@@ -249,7 +249,7 @@
   const SETS = { machine: [machine, P_MACHINE], basin: [basin, P_BASIN], screen: [screen, P_SCREEN], panel: [panel, P_PANEL], line: [line, P_LINE], vessel: [vessel, P_VESSEL], bench: [bench, P_BENCH] };
   const parts = (set, v) => (SETS[set] ? SETS[set][1](v) : {});
 
-  /* the parts a person can be asked to find, by the name the screen gives them */
+  /* the parts by name, in English: the review page says which part each scene is about */
   const LABEL = {
     machine: { isolator: 'Isolator on the panel', ammeter: 'Ammeter on the panel', start: 'Start button', reset: 'Stop and reset button', motor: 'Motor', belt: 'Belt', coupling: 'Coupling', bearing: 'Bearing', filter: 'Intake filter', suction: 'Suction line', valve: 'Valve', gauge: 'Pressure gauge', casing: 'Casing' },
     basin: { isolator: 'Isolator on the panel', ammeter: 'Ammeter on the panel', start: 'Start button', reset: 'Stop and reset button', probe: 'Probe', doser: 'Dosing pump', diffuser: 'Diffusers', airvalve: 'Air valve', inlet: 'Inlet gate', outlet: 'Outlet', pump: 'Pump', float: 'Float switch', level: 'Level gauge', blanket: 'Sludge blanket', prop: 'Propeller', motor: 'Motor', waste: 'Sludge valve', sieve: 'Outlet sieve', tubes: 'Tube modules', foam: 'Water surface' },
@@ -286,21 +286,17 @@
 
   /* ── one scene ───────────────────────────────────────────────────────────────────────────────────────── */
   function scene(sh) {
-    const S = SETS[sh.set] || SETS.machine; const pts = S[1](sh.v); const before = sh.phase === 'q'; let f = pts[sh.focus] || [160, 150];
-    const up = ((sh.st || {}).flags || {})['out:' + sh.focus]; const dy = (LIFT[sh.set + ':' + sh.v] || {})[sh.focus] || 0;
-    if (dy && (up === 'yes' || (up === 'in' && !before) || (up === 'out' && before))) f = [f[0], f[1] - dy];                         /* asked before the step is shown: the picture is as the step finds it */
-    const pre = (v) => (before ? (v === 'in' ? 'no' : v === 'out' ? 'yes' : v) : v);
-    const st = sh.st || {}; const run = before ? (st.run === 'up' ? 'off' : st.run === 'down' ? 'on' : st.run || 'off') : st.run || 'off';
-    const s = { v: sh.v, opt: sh.opt || {}, tag: sh.tag || '', run, lock: pre(st.lock || 'no'), focus: sh.focus, act: before ? null : sh.act, turn: !before && (sh.act === 'turn' || sh.act === 'dial') ? sh.focus : null,
-      flag: (k) => pre((st.flags || {})[k] || 'no'), dirt: (k) => pre((st.dirt || {})[k] || 'no') };
+    const S = SETS[sh.set] || SETS.machine; const pts = S[1](sh.v); const st = sh.st || {}; const flags = st.flags || {}; const dirt = st.dirt || {}; let f = pts[sh.focus] || [160, 150];
+    const up = flags['out:' + sh.focus]; const dy = (LIFT[sh.set + ':' + sh.v] || {})[sh.focus] || 0;
+    if (dy && (up === 'yes' || up === 'in')) f = [f[0], f[1] - dy];                 /* a part that has been lifted is looked at where it now is */
+    const run = st.run || 'off';
+    const s = { v: sh.v, opt: sh.opt || {}, tag: sh.tag || '', run, lock: st.lock || 'no', focus: sh.focus, act: sh.act, turn: sh.act === 'turn' || sh.act === 'dial' ? sh.focus : null, flag: (k) => flags[k] || 'no', dirt: (k) => dirt[k] || 'no' };
     const z = sh.zoom || 1.75; const tx = Math.max(320 - 320 * z, Math.min(0, 160 - z * f[0])); const ty = Math.max(300 - 300 * z, Math.min(0, 138 - z * f[1]));
-    const m = before ? { cam: '', hud: '' } : motif(sh.act, f[0], f[1], sh);
-    if (!before && sh.extra) m.hud += motif(sh.extra, f[0], f[1], sh).hud;   /* a step the Lead signs, or is told about */
-    const ring = before ? '' : at(f[0], f[1], C(0, 0, 21, 'rg') + C(0, 0, 21, 'rg rg2'), 'wt-ring');
-    const spots = before ? (sh.spots || []).map((p, i) => { const a0 = pts[p.p] || [0, 0]; const a = [Math.max(22, Math.min(298, a0[0])), Math.max(24, Math.min(276, a0[1]))]; return `<g class="wt-spot${p.miss ? ' is-miss' : ''}${p.hit ? ' is-hit' : ''}" data-act="wt-tap" data-p="${esc(p.p)}" role="button" tabindex="0" aria-label="${esc(p.label || '')}" transform="translate(${a[0]} ${a[1]})">${C(0, 0, 19, 'sp0')}${C(0, 0, 19, 'sp1')}${C(13, -13, 8.5, 'spn')}${Tx(13, -9.6, String(i + 1), 'tx num')}</g>`; }).join('') : '';
-    return `<svg class="wt-svg run-${run}" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid slice" aria-hidden="${before && !sh.quiet ? 'false' : 'true'}" focusable="false">`
+    const m = motif(sh.act, f[0], f[1], sh);
+    if (sh.extra) m.hud += motif(sh.extra, f[0], f[1], sh).hud;                     /* a step the Lead signs, or is told about */
+    return `<svg class="wt-svg run-${run}" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">`
       + `<defs><linearGradient id="wkbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26403d"/><stop offset="1" stop-color="#162321"/></linearGradient></defs>${R(0, 0, 320, 300, 'bg', 0)}`
-      + `<g class="wt-cam" style="--cam:${before ? 'none' : `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${z})`}">${S[0](s)}${m.cam}${ring}</g>${m.hud}${spots}</svg>`;
+      + `<g class="wt-cam" style="--cam:translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${z})">${S[0](s)}${m.cam}${at(f[0], f[1], C(0, 0, 21, 'rg') + C(0, 0, 21, 'rg rg2'), 'wt-ring')}</g>${m.hud}</svg>`;
   }
 
   W.US_ART = { scene, parts, LABEL, SETS: Object.keys(SETS) };

@@ -1,6 +1,6 @@
 /* v7/9 · user/user.js — what a plant's people see on the phone, drawn from what the configuration console set up.
-   v7/10: a fix step carries a small picture that opens its walkthrough (walk.js): each step of the fix drawn and moving,
-   with places where the person takes part. It is offered on fixes only, never on a task.
+   v7/10: a fix step carries one quiet button, "Watch how". Asked for, a short video of that step shows under it
+   (walk.js). It is only something to refer to: nothing waits on it. It is offered on fixes only, never on a task.
    Nothing here is typed in by hand for a screen: the stages, the processes, the equipment and its criticality, the tasks and
    their flows, the limits an alert fires on, who is told and when, and the root causes with their fix flows are all read from
    the same saved state the console writes (same browser, same origin). Accept a task in the console and it appears here; change
@@ -199,7 +199,7 @@
   const agoText = (L, min) => (min <= 0 ? L.T('Now') : L.T('{t} ago', { t: L.durMin(min) }));
   const newRun = () => ({ started: false, i: 0, done: {}, val: {}, photo: {}, ans: {}, wait: {}, link: {}, fin: false });
   const stepOk = (s, R) => { if (!s) return true; if (s.photo === 'required' && !R.photo[s.id]) return false; if (s.type === 'reading') return R.val[s.id] !== '' && R.val[s.id] != null && isFinite(+R.val[s.id]); if (s.type === 'question') return !!R.ans[s.id]; if (s.type === 'wait') return !!R.wait[s.id]; return true; };
-  /* v7/10: what a walkthrough is told about the issue it is opened from: the equipment's type and tag, and the unit of a reading */
+  /* v7/10: what a step's video is told about the issue it is shown on: the equipment's type and tag, and the unit of a reading */
   const walkCtx = (vm, x) => { const e = x && x.eqId ? safe(() => vm.eqById(x.eqId), null) : null; return { type: e ? e.typeName || null : null, tag: x && x.tag ? x.tag : '', unitOf: (k) => safe(() => vm.unitOf(k), '') }; };
   const stepWhy = (L, s, R) => (s.photo === 'required' && !R.photo[s.id] ? L.T('A photo is needed for this step') : s.type === 'reading' ? L.T('Enter a number') : s.type === 'question' ? L.T('Answer yes or no') : s.type === 'wait' ? L.T('Wait until the time is up') : '');
   const newPlantState = () => ({ tr: {}, ir: {}, added: [], reminded: {}, rep: {} });
@@ -326,7 +326,7 @@
       const lk = VM().linkOf(s);
       if (lk) ctl += `<div class="us-link"><p class="us-link-h">${L.T('This step has its own task')}</p><p class="us-link-n">${L.N(lk.name)} · ${L.T('{n} steps', { n: lk.steps.length })}</p>${lk.steps.length ? `<button type="button" class="us-btn us-btn-q" data-act="link">${R.link[s.id] ? L.T('Hide its steps') : L.T('See its steps')}</button>${R.link[s.id] ? `<ol class="us-link-s">${lk.steps.map((q) => `<li>${L.N(q.text)}</li>`).join('')}</ol>` : ''}` : ''}</div>`;
       const all = `<details class="us-all"${S().open.all ? ' open' : ''} data-keep="all"><summary>${L.T('All steps')} · ${n}</summary><ol>${st.map((q, k) => `<li class="${k < i ? 'is-done' : k === i ? 'is-on' : ''}">${k < i ? ICON.check : ''}<span>${L.N(q.text)}</span></li>`).join('')}</ol></details>`;
-      return `<div class="us-run"><div class="us-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><span style="width:${(i / n) * 100}%"></span></div><p class="us-stepn">${L.T('Step {n} of {m}', { n: i + 1, m: n })}</p><p class="us-step">${L.N(s.text)}</p>${o.watch && WK() ? WK().tile(flow, i, L, o.watch) : ''}${ctl}<p class="us-why" data-why${ok ? ' hidden' : ''}>${stepWhy(L, s, R)}</p>`
+      return `<div class="us-run"><div class="us-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><span style="width:${(i / n) * 100}%"></span></div><p class="us-stepn">${L.T('Step {n} of {m}', { n: i + 1, m: n })}</p><p class="us-step">${L.N(s.text)}</p>${o.watch && WK() ? WK().inline(flow, i, L, o.watch, { open: !!S().watch, still: !!I.opts.still }) : ''}${ctl}<p class="us-why" data-why${ok ? ' hidden' : ''}>${stepWhy(L, s, R)}</p>`
         + `<div class="us-foot">${i > 0 ? `<button type="button" class="us-btn" data-act="prev">${L.T('Back')}</button>` : '<span></span>'}<button type="button" class="us-btn us-primary" data-act="next"${ok ? '' : ' disabled'}>${i < n - 1 ? L.T('Next') : o.finish}</button></div>${all}</div>`;
     }
 
@@ -594,14 +594,11 @@
       const t = name === 'home'
         ? (m ? `<button type="button" class="us-plantb" data-act="plants" aria-haspopup="dialog" aria-label="${L.T('Change plant')}: ${esc(vm.plant.name)}"><span>${title}</span>${ICON.down}</button>${role}` : `<span class="us-bar-n">${title}</span>${role}`)
         : `<span class="us-bar-n">${title}</span>${m ? `<span class="us-bar-p">${esc(vm.plant.name)}</span>` : ''}`;
-      const cr0 = S().walk ? curRun() : null; if (S().walk && !(WK() && cr0 && cr0.kind === 'fix' && cr0.flow.id === S().walk.id)) S().walk = null;
-      const wk = S().walk ? WK().html(cr0.flow, S().walk, L, walkCtx(vm, issueOf(r[1])), { still: !!I.opts.still }) : '';
-      const fab = ['ask', 'lang', 'search'].includes(name) || S().sheet || S().walk ? '' : `<button type="button" class="us-fab" data-act="ask" aria-label="${L.T('Ask the assistant')}">${ICON.spark}<span>${L.T('Ask')}</span></button>`;
+      const fab = ['ask', 'lang', 'search'].includes(name) || S().sheet ? '' : `<button type="button" class="us-fab" data-act="ask" aria-label="${L.T('Ask the assistant')}">${ICON.spark}<span>${L.T('Ask')}</span></button>`;
       el.innerHTML = `<div class="us-bar${deep ? '' : ' is-root'}">${deep ? `<button type="button" class="us-ib" data-act="back" aria-label="${L.T('Back')}">${ICON.back}</button>` : ''}<span class="us-bar-t">${t}</span><button type="button" class="us-ib" data-act="go" data-to="search" aria-label="${L.T('Search')}">${ICON.search}</button><button type="button" class="us-ib us-lb" data-act="go" data-to="lang" aria-label="${L.T('Language')}">${esc(SHORT[lang()] || 'EN')}</button></div>`
         + `<div class="us-scr us-scr-${name}" lang="${esc(lang())}">${body}${L.miss ? `<p class="us-miss"><span class="us-en">Aa</span> ${L.T('Not translated yet: shown in English')}</p>` : ''}</div>`
         + `<nav class="us-nav">${nav('home', ICON.home, L.T('Overview'), 0)}${nav('issues', ICON.issue, L.T('Issues'), nI)}${nav('tasks', ICON.task, L.T('Tasks'), nT)}${nav('report', ICON.report, L.T('Report'), 0)}</nav>${fab}`
-        + (S().sheet === 'plants' && m ? plantSheet(L) : '') + wk;
-      if (H) H.arm();
+        + (S().sheet === 'plants' && m ? plantSheet(L) : '');
       if (keep) { const sc = el.querySelector('.us-scr'); if (sc) sc.scrollTop = st0; const fb = el.querySelector('.us-scr .us-fb'); if (fb) fb.scrollLeft = sl0; }
       if (I.opts.onDraw) I.opts.onDraw(I);
     }
@@ -610,8 +607,6 @@
     const go = (r) => { S().stack.push(r); draw(); top(); };
     const curRun = () => { const r = route(); if (r[0] === 'task') { const t = taskOf(r[1]); return t && t.flow ? { R: trun(r[1]), flow: t.flow, kind: 'task' } : null; } if (r[0] === 'issue') { const x = issueOf(r[1]); const q = ir(r[1]); const c = x && q.causeId ? x.causes.find((k) => k.id === q.causeId) : null; return q.status === 'fixing' && c && c.fix ? { R: q.run, flow: c.fix, kind: 'fix', q } : null; } return null; };
     const curStep = (cr) => arr(cr.flow.steps)[Math.max(0, Math.min(cr.R.i || 0, cr.flow.steps.length - 1))];
-    /* v7/10: the clock behind an open walkthrough. A still frame (the review page's gallery, the tests) runs none */
-    const H = WK() ? WK().host({ wk: () => S().walk, flow: () => (curRun() || {}).flow, ctx: () => walkCtx(VM(), issueOf(route()[1])), draw: () => draw({ keep: true }), root: () => el.querySelector('.us-wk'), close: () => { S().walk = null; draw({ keep: true }); }, still: !!I.opts.still }) : null;
     const remember = () => { const q = String(S().q || '').trim(); if (!F().enough(q)) return; S().recent = [q].concat(arr(S().recent).filter((x) => x !== q)).slice(0, 5); };
     function syncSearch() {
       const q = S().q; const x = el.querySelector('[data-act="q-clear"]'); if (x) x.hidden = !q; const g = el.querySelector('[data-act="q-go"]'); if (g) g.disabled = !F().enough(q);
@@ -623,12 +618,8 @@
     }
     function act(name, d) {
       d = d || {}; const id = d.id; const r = route(); const cr = curRun(); const from = r[0];
-      if (String(name).indexOf('wt-') === 0) {
-        if (!H) return;
-        if (name === 'wt-open') { if (!cr || cr.kind !== 'fix') return; S().walk = WK().open(cr.flow, cr.R.i || 0, d.mode, walkCtx(VM(), issueOf(r[1]))); draw({ keep: true }); return; }
-        if (S().walk) H.act(name, d); return;
-      }
-      if (S().walk) { S().walk = null; if (H) H.stop(); }
+      /* v7/10: the video of a fix step is shown or hidden as the person asks, and stays that way from step to step */
+      if (name === 'wt-toggle' || name === 'wt-again') { if (!WK() || !cr || cr.kind !== 'fix') return; if (name === 'wt-toggle') S().watch = !S().watch; draw({ keep: true }); return; }
       if (name === 'nav') { S().stack = [[d.to]]; S().sheet = null; if (d.to === 'report') P().rep = {}; draw(); top(); return; }
       if (name === 'go') { if (from === d.to) return; go([d.to]); return; }
       if (name === 'back') { if (from === 'report' && P().rep && P().rep.eqId) { P().rep.eqId = null; draw(); return; } if (from === 'report' && P().rep && P().rep.upId) { P().rep = {}; draw(); return; } if (S().stack.length > 1) S().stack.pop(); draw(); top(); return; }
@@ -681,21 +672,19 @@
     });
     el.addEventListener('keydown', (ev) => {
       const t = ev.target; const k = t.getAttribute && t.getAttribute('data-in');
-      if (ev.key === 'Escape' && S().walk) { act('wt-x'); return; }
-      if ((ev.key === 'Enter' || ev.key === ' ') && t.getAttribute && t.getAttribute('role') === 'button' && t.getAttribute('data-act')) { ev.preventDefault(); const d = {}; Array.from(t.attributes).forEach((a) => { if (a.name.indexOf('data-') === 0) d[a.name.slice(5)] = a.value; }); act(d.act, d); return; }
       if (ev.key === 'Escape' && S().sheet) { act('sheet-x'); return; }
       if (ev.key !== 'Enter' || !k) return;
       if (k === 'q') { ev.preventDefault(); act('q-go'); } else if (k === 'ask') { ev.preventDefault(); act('ask-send'); }
     });
     el.addEventListener('toggle', (ev) => { const d = ev.target; const k = d && d.getAttribute && d.getAttribute('data-keep'); if (k) S().open[k] = d.open; }, true);
     I.draw = draw; I.set = (s) => { I.S = s; draw(); top(); }; I.route = route; I.lang = lang; I.act = act; I.vm = VM; I.html = () => el.innerHTML;
-    I.walk = () => S().walk;
+    I.watching = () => !!S().watch;
     I.ask = (text) => A().ask(ixOf(VM()), VM(), sit(), text, S().ai.ctx, word); I.pressing = pressing;
     draw(); return I;
   }
 
   /* ── states a reviewer can jump to ────────────────────────────────────────────────────────────────────── */
-  const state = (o) => Object.assign({ role: 'op', access: [DEFAULT], plant: DEFAULT, stack: [['home']], q: '', f: {}, open: {}, sheet: null, recent: [], ai: { msgs: [], ctx: null }, by: {}, lang: null, walk: null }, o || {});
+  const state = (o) => Object.assign({ role: 'op', access: [DEFAULT], plant: DEFAULT, stack: [['home']], q: '', f: {}, open: {}, sheet: null, recent: [], ai: { msgs: [], ctx: null }, by: {}, lang: null, watch: false }, o || {});
   const mine = (s) => s.by[s.plant] || (s.by[s.plant] = newPlantState());
   function runTo(flow, k) { const R = newRun(); R.started = true; R.i = k; arr(flow.steps).slice(0, k).forEach((s) => { R.done[s.id] = true; if (s.type === 'reading') R.val[s.id] = '0.4'; if (s.photo) R.photo[s.id] = true; if (s.type === 'question') R.ans[s.id] = 'Yes'; if (s.type === 'wait') R.wait[s.id] = true; }); return R; }
   function presets(VM) {
@@ -741,15 +730,10 @@
       const at = (status, extra) => { const s = st({ stack: [['issues'], ['issue', i1.id]] }); mine(s).ir[i1.id] = Object.assign({ status, causeId: null, run: null }, extra || {}); return s; };
       PR.issueOpen = () => at('open'); PR.issueCauses = () => at('started');
       if (c1) { PR.fixStep = () => at('fixing', { causeId: c1.id, run: runTo(c1.fix, 0) }); PR.fixReading = () => at('fixing', { causeId: c1.id, run: runTo(c1.fix, idx(c1.fix, (s) => s.type === 'reading', idx(c1.fix, (s, k) => k > 0 && (!!s.photo || s.type === 'question'), Math.min(1, c1.fix.steps.length - 1)))) }); PR.verify = () => at('verify', { causeId: c1.id, run: runTo(c1.fix, c1.fix.steps.length - 1) }); PR.closed = () => at('closed', { causeId: c1.id, run: runTo(c1.fix, c1.fix.steps.length - 1) });
-        /* v7/10: the walkthrough of that fix: the small picture, a step playing, a tap, a miss, a quick check, the end */
-        if (W.US_WALK) { const K = W.US_WALK; const cx = walkCtx(VM, i1); const sc = K.script(c1.fix, cx); const n = c1.fix.steps.length; const ks = Object.keys(sc.moments).map(Number);
-          const tapAt = ks.find((k) => sc.moments[k].kind === 'tap'); const pickAt = ks.find((k) => sc.moments[k].kind === 'pick'); const plainAt = c1.fix.steps.findIndex((q, k) => k > 0 && !sc.moments[k]);
-          const wk = (k, mode, more, lang) => { const s = at('fixing', { causeId: c1.id, run: runTo(c1.fix, k) }); s.walk = Object.assign(K.open(c1.fix, k, mode || 'one', cx), more || {}); if (lang) s.lang = lang; return s; };
-          PR.wkTile = () => at('fixing', { causeId: c1.id, run: runTo(c1.fix, plainAt < 0 ? 0 : plainAt) });
-          if (plainAt >= 0) PR.wkPlay = () => wk(plainAt);
-          if (tapAt != null) { PR.wkTap = () => wk(tapAt); PR.wkMiss = () => { const sp = sc.moments[tapAt].spots.find((q) => !q.ok); const m = {}; m[sp.p] = true; return wk(tapAt, 'one', { miss: m, tries: 1 }); }; PR.wkHi = () => wk(tapAt, 'one', null, 'hi'); }
-          if (pickAt != null) PR.wkCheck = () => wk(pickAt);
-          PR.wkFin = () => wk(n - 1, 'all', { i: n - 1, fin: true, endPick: sc.end ? sc.end.ok : null }); }
+        /* v7/10: the optional video of a fix step: not asked for, asked for, on a lock-out, on a reading, in Hindi */
+        if (W.US_WALK) { const mid = Math.min(2, c1.fix.steps.length - 1); const on = (k, lang) => { const s = at('fixing', { causeId: c1.id, run: runTo(c1.fix, k) }); s.watch = true; if (lang) s.lang = lang; return s; };
+          PR.vidOff = () => at('fixing', { causeId: c1.id, run: runTo(c1.fix, mid) }); PR.vidOn = () => on(mid); PR.vidFirst = () => on(0);
+          PR.vidRead = () => on(idx(c1.fix, (q) => q.type === 'reading', c1.fix.steps.length - 1)); PR.vidHi = () => on(mid, 'hi'); }
       }
     }
     if (i3 && c3) PR.fixLink = () => { const s = st({ stack: [['issues'], ['issue', i3.id]] }); const k = idx(c3.fix, (q) => !!q.link, 0); const R = runTo(c3.fix, k); R.link[c3.fix.steps[k].id] = true; mine(s).ir[i3.id] = { status: 'fixing', causeId: c3.id, run: R }; return s; };

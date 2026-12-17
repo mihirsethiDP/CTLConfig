@@ -798,7 +798,7 @@
     }).join('');
   }
   /* v7: which of the two prototypes this is, linking to the v7 overview that sets them side by side */
-  const VERSIONS = { 1: ['v7/1', 'Recommended approach'], 2: ['v7/2', 'Alex\'s model'], 3: ['v7/10', 'Fixes, walked through'] };
+  const VERSIONS = { 1: ['v7/1', 'Recommended approach'], 2: ['v7/2', 'Alex\'s model'], 3: ['v7/10', 'A video on a fix step'] };
   function versionBadge() {
     const v = VERSIONS[W.V7_BUILD === '3' ? 3 : String(W.V7_VARIANT) === '2' ? 2 : 1];
     return `<a class="tb-ver" href="../index.html" title="The v7 overview: both approaches side by side"><b>${esc(v[0])}</b><span> · ${esc(v[1])}</span></a>`;
