@@ -325,7 +325,7 @@
       const lk = VM().linkOf(s);
       if (lk) ctl += `<div class="us-link"><p class="us-link-h">${L.T('This step has its own task')}</p><p class="us-link-n">${L.N(lk.name)} · ${L.T('{n} steps', { n: lk.steps.length })}</p>${lk.steps.length ? `<button type="button" class="us-btn us-btn-q" data-act="link">${R.link[s.id] ? L.T('Hide its steps') : L.T('See its steps')}</button>${R.link[s.id] ? `<ol class="us-link-s">${lk.steps.map((q) => `<li>${L.N(q.text)}</li>`).join('')}</ol>` : ''}` : ''}</div>`;
       const all = `<details class="us-all"${S().open.all ? ' open' : ''} data-keep="all"><summary>${L.T('All steps')} · ${n}</summary><ol>${st.map((q, k) => `<li class="${k < i ? 'is-done' : k === i ? 'is-on' : ''}">${k < i ? ICON.check : ''}<span>${L.N(q.text)}</span></li>`).join('')}</ol></details>`;
-      return `<div class="us-run"><div class="us-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><span style="width:${(i / n) * 100}%"></span></div><p class="us-stepn">${L.T('Step {n} of {m}', { n: i + 1, m: n })}</p><p class="us-step">${L.N(s.text)}</p>${o.watch && WK() ? WK().inline(flow, i, L, { open: S().watch === flow.id + ':' + i, still: !!I.opts.still }) : ''}${ctl}<p class="us-why" data-why${ok ? ' hidden' : ''}>${stepWhy(L, s, R)}</p>`
+      return `<div class="us-run"><div class="us-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><span style="width:${(i / n) * 100}%"></span></div><p class="us-stepn">${L.T('Step {n} of {m}', { n: i + 1, m: n })}</p><p class="us-step">${L.N(s.text)}</p>${o.watch && WK() ? WK().inline(flow, i, L, { open: S().watch === flow.id + ':' + i, still: !!I.opts.still && !S().tapped }) : ''}${ctl}<p class="us-why" data-why${ok ? ' hidden' : ''}>${stepWhy(L, s, R)}</p>`
         + `<div class="us-foot">${i > 0 ? `<button type="button" class="us-btn" data-act="prev">${L.T('Back')}</button>` : '<span></span>'}<button type="button" class="us-btn us-primary" data-act="next"${ok ? '' : ' disabled'}>${i < n - 1 ? L.T('Next') : o.finish}</button></div>${all}</div>`;
     }
 
@@ -618,7 +618,8 @@
     function act(name, d) {
       d = d || {}; const id = d.id; const r = route(); const cr = curRun(); const from = r[0];
       /* v7/10: the video of a fix step is shown or hidden as the person asks, and stays that way from step to step */
-      if (name === 'wt-toggle') { if (!WK() || !cr || cr.kind !== 'fix') return; const at = Math.max(0, Math.min(cr.R.i || 0, cr.flow.steps.length - 1)); if (!WK().videoOf(cr.flow, at, lang())) return; const k = cr.flow.id + ':' + at; S().watch = S().watch === k ? '' : k; draw({ keep: true }); return; }
+      if (name === 'wt-toggle') { if (!WK() || !cr || cr.kind !== 'fix') return; const at = Math.max(0, Math.min(cr.R.i || 0, cr.flow.steps.length - 1)); if (!WK().videoOf(cr.flow, at, lang())) return; const k = cr.flow.id + ':' + at; S().watch = S().watch === k ? '' : k; S().tapped = true; draw({ keep: true }); return; }
+      if (name === 'wt-play') { if (!WK() || !cr || cr.kind !== 'fix' || !S().watch) return; S().tapped = true; draw({ keep: true }); return; }
       if (name === 'nav') { S().stack = [[d.to]]; S().sheet = null; if (d.to === 'report') P().rep = {}; draw(); top(); return; }
       if (name === 'go') { if (from === d.to) return; go([d.to]); return; }
       if (name === 'back') { if (from === 'report' && P().rep && P().rep.eqId) { P().rep.eqId = null; draw(); return; } if (from === 'report' && P().rep && P().rep.upId) { P().rep = {}; draw(); return; } if (S().stack.length > 1) S().stack.pop(); draw(); top(); return; }
@@ -683,7 +684,7 @@
   }
 
   /* ── states a reviewer can jump to ────────────────────────────────────────────────────────────────────── */
-  const state = (o) => Object.assign({ role: 'op', access: [DEFAULT], plant: DEFAULT, stack: [['home']], q: '', f: {}, open: {}, sheet: null, recent: [], ai: { msgs: [], ctx: null }, by: {}, lang: null, watch: '' }, o || {});
+  const state = (o) => Object.assign({ role: 'op', access: [DEFAULT], plant: DEFAULT, stack: [['home']], q: '', f: {}, open: {}, sheet: null, recent: [], ai: { msgs: [], ctx: null }, by: {}, lang: null, watch: '', tapped: false }, o || {});
   const mine = (s) => s.by[s.plant] || (s.by[s.plant] = newPlantState());
   function runTo(flow, k) { const R = newRun(); R.started = true; R.i = k; arr(flow.steps).slice(0, k).forEach((s) => { R.done[s.id] = true; if (s.type === 'reading') R.val[s.id] = '0.4'; if (s.photo) R.photo[s.id] = true; if (s.type === 'question') R.ans[s.id] = 'Yes'; if (s.type === 'wait') R.wait[s.id] = true; }); return R; }
   function presets(VM) {

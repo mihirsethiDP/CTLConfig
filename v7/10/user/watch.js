@@ -108,18 +108,32 @@
   const facts = (v) => `<span class="us-vid-f"><span>${time(v.s)}</span>${v.lang && LANG[v.lang] ? `<span lang="${v.lang}">${LANG[v.lang]}</span>` : ''}</span>`;
 
   /* on a fix step of the phone. Not asked for: one button, a picture from the video with a play mark, its length and its spoken
-     language. Asked for: the video in YouTube's player, and a button that puts it away. o = { open, still }; a still frame (the
-     review page's gallery) shows the picture in place of the player, so a page of frames loads no player. */
+     language. Asked for: the video in YouTube's player, and a button that puts it away. o = { open, still }; a still frame (a
+     frame of the review page's gallery, before anyone has tapped it) shows the picture in place of the player, so a page of
+     frames loads no player; the picture is itself a button, and tapping it plays the video there. */
   function inline(flow, i, L, o) {
     o = o || {}; const hit = videoOf(flow, i, L.lang); if (!hit) return ''; const v = hit.v;
     if (!o.open) return `<div class="us-vid"><button type="button" class="us-vid-b" data-act="wt-toggle" aria-expanded="false"><span class="us-vid-th"><img src="${thumb(v)}" alt="" loading="lazy" width="320" height="180"><span class="us-vid-pl">${IC.play}</span></span><span class="us-vid-tx"><b>${L.T('Watch how')}</b>${facts(v)}</span></button></div>`;
-    const pic = o.still ? `<img src="${thumb(v)}" alt="" loading="lazy" width="320" height="180"><span class="us-vid-pl">${IC.play}</span>`
+    const pic = o.still ? `<button type="button" class="us-vid-go" data-act="wt-play" aria-label="${L.T('Watch how')}"><img src="${thumb(v)}" alt="" loading="lazy" width="320" height="180"><span class="us-vid-pl">${IC.play}</span></button>`
       : `<iframe src="${player(v, L.lang)}" title="${L.T('Video of this step')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
     return `<div class="us-vid is-open"><div class="us-vid-pic${v.tall ? ' is-tall' : ''}" data-video="${v.id}">${pic}</div><button type="button" class="us-vid-x" data-act="wt-toggle" aria-expanded="true">${IC.x}<span>${L.T('Hide the video')}</span></button></div>`;
   }
 
-  /* a video as a small picture that opens it on YouTube: the console's flow page and the review page */
-  function frame(v) { return `<a class="wt-th${v.tall ? ' is-tall' : ''}" href="${link(v)}" target="_blank" rel="noopener" title="Opens on YouTube"><img src="${thumb(v)}" alt="" loading="lazy" width="320" height="180"><span class="us-vid-pl">${IC.play}</span></a>`; }
+  /* a video as a small picture: the console's flow page and the review page. Tapped, it plays in place, under its row (place()
+     below); the link to YouTube is what a new tab or a page without scripts falls back on. */
+  function frame(v) { return `<a class="wt-th${v.tall ? ' is-tall' : ''}" href="${link(v)}" target="_blank" rel="noopener" data-wt-video="${v.id}"${v.tall ? ' data-wt-tall="1"' : ''} title="Play it here"><img src="${thumb(v)}" alt="" loading="lazy" width="320" height="180"><span class="us-vid-pl">${IC.play}</span></a>`; }
+  function playing(id, tall) { return `<div class="wt-play${tall ? ' is-tall' : ''}" data-wt-playing="${id}"><div class="wt-play-pic"><iframe src="${player({ id }, 'en')}" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><div class="wt-play-b"><button type="button" data-wt-close>${IC.x}<span>Hide the video</span></button><a href="${link({ id })}" target="_blank" rel="noopener">Open on YouTube</a></div></div>`; }
+  /* one video plays at a time on a page: tapping a small picture puts the player under that picture's row */
+  function place(a) {
+    const id = a.getAttribute('data-wt-video'); const row = a.closest('.wt-vs') || a.parentNode; const was = document.querySelector('[data-wt-playing]'); const same = was && was.getAttribute('data-wt-playing') === id && was.previousElementSibling === row;
+    if (was) was.remove(); if (same) return; row.insertAdjacentHTML('afterend', playing(id, a.hasAttribute('data-wt-tall')));
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', (ev) => {
+    const t = ev.target; if (!t || !t.closest) return;
+    const shut = t.closest('[data-wt-close]'); if (shut) { const p = shut.closest('[data-wt-playing]'); if (p) p.remove(); return; }
+    const a = t.closest('a[data-wt-video]'); if (!a || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault(); place(a);
+  });
   const spoken = (v) => (v.lang ? { en: 'English', hi: 'Hindi', mr: 'Marathi', ta: 'Tamil' }[v.lang] : 'language not known');
 
   /* a fix flow's steps and the video each shows, in every language one was found in: the console's flow page */
@@ -136,5 +150,5 @@
     return { fixes: fx.length, fixesWith: fixes, steps, stepsWith: withV, by };
   }
 
-  W.US_WATCH = { isFix, jobOf, reach, pick, videoOf, inline, frame, card, coverage, time, LANG, spoken, link };
+  W.US_WATCH = { isFix, jobOf, reach, pick, videoOf, inline, frame, playing, card, coverage, time, LANG, spoken, link };
 })();
