@@ -80,6 +80,13 @@
     out.homeOf = (eqId) => home[eqId] || (looseIds.includes(eqId) ? '@loose' : null);
     out.eqs = eqs.map((e) => eqRow(e.id)); out.eqById = (id) => out.eqs.find((e) => e.id === id) || null;
     out.eq = eqRow; out.flowById = flowById; out.eqCount = eqs.length; out.sensCount = sens.length;
+    /* 18 Dec: equipment such as a blower may take part in several processes. Every one of them is named, not only the first */
+    out.upsOf = (eqId) => out.ups.filter((u) => u.id !== eqId && u.ids.includes(eqId));
+    /* 18 Dec: the readings and calculated values picked for a role's home page in the console (home79.js) */
+    out.homeFor = (role) => arr(safe(() => W.V7HOME.view(KEY, role), [])).filter((o) => !o.gone);
+    out.homeSample = (role) => { const all = arr(safe(() => W.V7HOME.options(KEY), [])); const rs = all.filter((o) => o.k === 'r' && o.value != null);
+      const pool = rs.filter((o) => o.state !== 'none').concat(rs.filter((o) => o.state === 'none' && o.kind !== 'status')).concat(rs.filter((o) => o.kind === 'status')); const seen = new Set(); const kinds = pool.filter((o) => { if (seen.has(o.name)) return false; seen.add(o.name); return true; });
+      const cs = all.filter((o) => o.k === 'c' && o.value != null); return role === 'op' ? kinds.slice(0, 4) : role === 'lead' ? cs.slice(0, 2).concat(kinds.slice(0, 2)) : cs.slice(0, 3).concat(kinds.slice(0, 1)); };
     out.sensorsAt = (ids) => sensOf(ids); out.readingNames = [...new Set(sens.map((s) => s.name))];
     out.crit = (tier) => safe(() => CR.plant(KEY, tier), null) || { remind: 4, repeat: 8, lead: 24, senior: 48 };
     out.sev = (band) => (band === 'caution' ? null : safe(() => SV.plant(KEY, band), null) || { start: 8, fix: 24, repeat: 8 });
@@ -151,13 +158,26 @@
     out.counts.across = offers.filter((o) => !o.skipped && o.state !== 'left').length; out.counts.acrossApplied = offers.filter((o) => o.state === 'applied').length;
     if (xs[0]) { const { o, cs } = xs[0]; const sv = out.sev(o.band) || { start: 1 }; const isUp = ups.some((u) => u.id === o.upId);
       out.issues.push({ id: 'i2', src: 'across', title: o.name, band: o.band, eqId: eqBy[o.upId] ? o.upId : null, tag: o.upTag, eqName: o.upName || '', upId: isUp ? o.upId : out.homeOf(o.upId), tier: tierOf(o.upId) || (isUp ? safe(() => CR.upTier(KEY, o.upId).tier, null) : null), sentence: safe(() => UA.sentence(null, o), ''), hold: o.hold, causes: cs, openedMin: Math.round(sv.start * 60 + 20) }); }
+    /* 18 Dec: one from a calculated value past a line of its own limits */
+    { const DY = W.V7DYN; const dys = arr(safe(() => DY.offers(KEY), [])).filter((o) => o.lim && !o.missing.length && !o.choose);
+      const opens = (o, x) => DY.startsOf(o.def, o.lim, x.dir, x.band).kind === 'issue'; const dc = dys.find((o) => o.hit && opens(o, o.hit)) || dys.find((o) => o.value != null && DY.linesOf(o.lim).some((x) => opens(o, x))) || dys.find((o) => DY.linesOf(o.lim).some((x) => opens(o, x)));
+      if (dc) { const l = dc.lim; const lines = DY.linesOf(l).filter((x) => opens(dc, x)); const ln = dc.hit && opens(dc, dc.hit) ? { dir: dc.hit.dir, band: dc.hit.band, v: dc.hit.limit } : lines.find((x) => x.band === 'minor') || lines[0];
+        const below = ln.dir === 'below'; const bands = {}; BANDS.forEach((x) => { bands[x] = l[ln.dir][x] != null ? l[ln.dir][x] : null; }); const set = BANDS.map((x) => bands[x]).filter((x) => x != null); const r1 = (x) => Math.round(x * 10) / 10;
+        const span = Math.max(Math.max(...set) - Math.min(...set), Math.abs(ln.v) * 0.2, 1); const valid = dc.def.unit === '%' ? [0, 100] : [r1(Math.min(...set) - span), r1(Math.max(...set) + span)];
+        const stepV = Math.max(Math.abs(ln.v) * 0.03, 0.1); const val = dc.hit ? dc.value : r1(below ? ln.v - stepV : ln.v + stepV); const inner = below ? Math.max(...set) : Math.min(...set);
+        const okVal = dc.value != null && !DY.hitOf(l, dc.value) ? dc.value : r1(below ? inner + (valid[1] - inner) * 0.3 : inner - (inner - valid[0]) * 0.3);
+        const isUp = ups.some((u) => u.id === dc.subjId); const st = DY.startsOf(dc.def, l, ln.dir, ln.band); const from = dc.inputs.map((q) => (q.found.find((z) => z.id === q.pick) || {}).tag).filter(Boolean);
+        out.issues.push({ id: 'i4', src: 'calc', title: st.name, band: ln.band, eqId: eqBy[dc.subjId] ? dc.subjId : null, tag: dc.tag, eqName: dc.sk === 'plant' ? '' : dc.name || '', upId: isUp ? dc.subjId : eqBy[dc.subjId] ? out.homeOf(dc.subjId) : null, tier: tierOf(dc.subjId) || (isUp ? safe(() => CR.upTier(KEY, dc.subjId).tier, null) : null),
+          reading: dc.def.name, sTag: '', from, unit: dc.def.unit || '', kindR: '', below, limit: ln.v, val, okVal, bands, valid, hold: l.hold, causes: st.flowId ? causeList(st.flowId, null) : [], openedMin: 35, who: null }); } }
     const prefer = (e) => (/blower/i.test(e.typeName) ? 0 : 1); let rep = null;
     eqs.slice().sort((a, b) => prefer(a) - prefer(b)).some((e) => arr(W.ISSUES).filter((q) => arr(q.homeTypes).includes(e.typeName)).some((it) => { const cs = causeList(it.flow, it.id); if (!cs.some((c) => c.fix && arr(c.fix.steps).some((s) => s.link))) return false; rep = { e, it, cs }; return true; }));
     if (rep) out.issues.push({ id: 'i3', src: 'reported', title: rep.it.name, band: 'minor', eqId: rep.e.id, tag: rep.e.tag, eqName: rep.e.name, upId: out.homeOf(rep.e.id), tier: rep.e.tier || null, causes: rep.cs, openedMin: 180 });
     const stageAt = (upId) => (upId && stageOfUp[upId] ? stageOfUp[upId] : null);
-    out.issues.forEach((x) => { x.stage = stageAt(x.upId); });
+    const shareOf = (eqId) => (eqId && !upIds.has(eqId) ? out.upsOf(eqId).map((u) => u.id) : []);
+    const spread = (x) => { x.stage = stageAt(x.upId); x.upIds = shareOf(x.eqId); x.stages = x.upIds.length > 1 ? [...new Set(x.upIds.map(stageAt).filter(Boolean))] : [x.stage]; return x; };
+    out.issues.forEach(spread);
     out.problemsFor = (eqId) => { const e = eqBy[eqId]; if (!e) return []; const u = ups.find((x) => x.id === eqId); const names = [e.typeName, u && u.typeName].filter(Boolean); return arr(W.ISSUES).filter((q) => arr(q.homeTypes).some((t) => names.includes(t))).map((it) => ({ id: it.id, name: it.name, causes: causeList(it.flow, it.id) })); };
-    out.reportIssue = (eqId, pr, k) => { const e = eqBy[eqId]; const upId = out.homeOf(eqId); return { id: 'r' + k, src: 'reported', title: pr.name, band: 'minor', eqId, tag: e.tag, eqName: e.name, upId, stage: stageAt(upId), tier: e.tier || null, causes: pr.causes, openedMin: 0, mine: true }; };
+    out.reportIssue = (eqId, pr, k) => { const e = eqBy[eqId]; const upId = out.homeOf(eqId); return spread({ id: 'r' + k, src: 'reported', title: pr.name, band: 'minor', eqId, tag: e.tag, eqName: e.name, upId, tier: e.tier || null, causes: pr.causes, openedMin: 0, mine: true }); };
     return out;
   }
   const VMS = {};
@@ -261,9 +281,9 @@
     }
     function firedHtml(L, x) {
       const sample = chip('us-c-sample', L.T('Sample'));
-      if (x.src === 'limit') {
+      if (x.src === 'limit' || x.src === 'calc') {
         const line = L.T(x.below ? '{reading} is below its {band} limit' : '{reading} is above its {band} limit', { reading: `<b>${L.N(x.reading)}</b>`, band: L.T(cap(x.band)) });
-        return `<p class="us-fired">${line}</p>${bandBar(x)(x.val)}<dl class="us-kv"><div><dt>${L.T('Now')}</dt><dd class="us-num">${esc(VM().fmtVal(x.val, x.unit, x.kindR))}</dd></div><div><dt>${L.T('Limit')}</dt><dd class="us-num">${esc(VM().fmtVal(x.limit, x.unit, x.kindR))}</dd></div></dl><p class="us-sub">${tag(x.sTag)} ${L.T('held for {t}', { t: L.durMin(x.hold || 1) })} ${sample}</p>`;
+        return `<p class="us-fired">${line}</p>${bandBar(x)(x.val)}<dl class="us-kv"><div><dt>${L.T('Now')}</dt><dd class="us-num">${esc(VM().fmtVal(x.val, x.unit, x.kindR))}</dd></div><div><dt>${L.T('Limit')}</dt><dd class="us-num">${esc(VM().fmtVal(x.limit, x.unit, x.kindR))}</dd></div></dl><p class="us-sub">${x.src === 'calc' ? `${infoChip(L.T('Calculated'))}${arr(x.from).map(tag).join('')}` : tag(x.sTag)} ${L.T('held for {t}', { t: L.durMin(x.hold || 1) })} ${sample}</p>`;
       }
       if (x.src === 'across') return `<p class="us-fired">${L.T('Several readings together')}</p><p class="us-cond">${L.N(x.sentence)}</p><p class="us-sub">${L.T('held for {t}', { t: L.durMin(x.hold || 1) })} ${sample}</p>`;
       return `<p class="us-fired">${L.T('Reported by a person')}</p>`;
@@ -276,7 +296,16 @@
       const f = r.causeId ? (x.causes.find((c) => c.id === r.causeId) || {}).fix : null;
       return chip('us-c-mine', L.T('You are on it')) + (r.status === 'fixing' && f && r.run ? infoChip(L.T('Step {n} of {m}', { n: Math.min(r.run.i + 1, f.steps.length), m: f.steps.length })) : '');
     }
-    const issueRow = (L, x) => row('issue', { id: x.id }, `<span class="us-row-t">${L.N(x.title)}</span><span class="us-row-s">${statusChip(L, x)}${tag(x.tag)}${critChip(L, x.tier)}${issueState(x) === 'new' ? `<span class="us-ago">${agoText(L, x.openedMin)}</span>` : ''}</span>`, sevChip(L, x.band));
+    /* 18 Dec: what the console picked for this role's home page: the value now, and whether it is inside its limits */
+    function homeReadings(L) {
+      const vm = VM(); const picked = vm.homeFor(S().role); const list = picked.length ? picked : S().homeSample ? vm.homeSample(S().role) : []; if (!list.length) return '';
+      const one = (o) => { const v = o.value == null ? '—' : o.kind === 'calc' ? esc(o.value) : esc(vm.fmtVal(o.value, '', o.kind)); const e = o.placeId ? vm.eqById(o.placeId) : null; const to = e ? [e.isUp ? 'up' : 'eq', e.id] : null;
+        const st = o.band ? sevChip(L, o.band) : o.state === 'ok' ? chip('us-c-done', L.T('Within limits')) : '';
+        const inner = `<span class="us-rd-n">${L.N(o.name)}</span><span class="us-rd-v"><b class="us-num">${v}</b>${o.unit && o.kind !== 'status' ? `<i>${esc(o.unit)}</i>` : ''}</span><span class="us-row-s">${tag(o.k === 'c' ? o.tag : o.tag || o.where)}${o.k === 'c' ? infoChip(L.T('Calculated')) : ''}${st}</span>`;
+        return to ? `<button type="button" class="us-rd-c is-${esc(o.state)}" data-act="${to[0]}" data-id="${esc(to[1])}">${inner}</button>` : `<div class="us-rd-c is-${esc(o.state)}">${inner}</div>`; };
+      return `<h2 class="us-h" data-anchor="readings">${L.T('Readings')} · ${list.length}${picked.length ? '' : ' ' + chip('us-c-sample', L.T('Sample'))}</h2><div class="us-rd">${list.map(one).join('')}</div>`;
+    }
+    const issueRow = (L, x) => row('issue', { id: x.id }, `<span class="us-row-t">${L.N(x.title)}</span><span class="us-row-s">${statusChip(L, x)}${tag(x.tag)}${arr(x.upIds).length > 1 ? infoChip(L.T('In {n} processes', { n: x.upIds.length })) : ''}${critChip(L, x.tier)}${issueState(x) === 'new' ? `<span class="us-ago">${agoText(L, x.openedMin)}</span>` : ''}</span>`, sevChip(L, x.band));
     function dueChip(L, t) { const d = t.today; if (!d) return ''; if (trun(t.id).fin) return chip('us-c-done', L.T('Done')); return d.state === 'overdue' ? chip('us-c-late', L.T('late by {t}', { t: L.dur(d.lateH) })) : d.state === 'now' ? chip('us-c-now', L.T('Due now')) : chip('us-c-time', esc(d.at)); }
     const where = (L, t) => (t.plantLevel ? infoChip(L.T('The whole plant')) : t.tags.length > 2 ? `${tag(t.tags[0])}${infoChip(L.T('On {n} pieces of equipment', { n: t.tags.length }))}` : t.tags.map(tag).join(''));
     const taskRow = (L, t) => row('task', { id: t.id }, `<span class="us-row-t">${L.N(t.name)}</span><span class="us-row-s">${kindChip(L, t.wt)}${where(L, t)}${critChip(L, t.tier)}</span>`, dueChip(L, t));
@@ -360,9 +389,10 @@
       let head;
       if (loose) head = `<header class="us-pagehead"><h2>${L.T('Other equipment')}</h2><p class="us-row-s">${infoChip(L.T('In no process'))}${infoChip(L.T('{n} equipment', { n: u.eq.length }))}</p></header>`;
       else if (u) head = `<header class="us-pagehead"><h2>${tag(u.tag)} ${L.N(u.typeName)}</h2>${u.name && u.name !== u.typeName ? `<p class="us-row-n">${esc(u.name)}</p>` : ''}<p class="us-row-s">${chip('us-c-what', L.T('Process'))}${stageChip(L, vm, u.stage)}${critChip(L, u.tier)}${infoChip(L.T('{n} equipment', { n: u.ids.length }))}${infoChip(L.T('Sensors: {n}', { n: sens.length }))}</p></header>`;
-      else { const up = e.upId && e.upId !== '@loose' && e.upId !== e.id ? vm.upOf(e.upId) : null;
+      else { const inUps = vm.upsOf(e.id); const up = inUps.length > 1 ? null : e.upId && e.upId !== '@loose' && e.upId !== e.id ? vm.upOf(e.upId) : null;
         head = `<header class="us-pagehead"><h2>${tag(e.tag)} ${L.N(e.typeName)}</h2>${e.name && e.name !== e.typeName ? `<p class="us-row-n">${esc(e.name)}</p>` : ''}<p class="us-row-s">${chip('us-c-what', L.T('Equipment'))}${runChip(L, e.run)}${stageChip(L, vm, e.stage)}${critChip(L, e.tier)}${infoChip(L.T('Sensors: {n}', { n: sens.length }))}</p></header>`
-          + (up ? `<div class="us-list us-partof">${row('up', { id: up.id }, `<span class="us-row-k">${L.T('Part of the process')}</span><span class="us-row-t">${tag(up.tag)} ${L.N(up.typeName)}</span>`, '')}</div>` : ''); }
+          + (up ? `<div class="us-list us-partof">${row('up', { id: up.id }, `<span class="us-row-k">${L.T('Part of the process')}</span><span class="us-row-t">${tag(up.tag)} ${L.N(up.typeName)}</span>`, '')}</div>` : '')
+          + (inUps.length > 1 ? `<h3 class="us-h">${L.T('Takes part in')} · ${inUps.length}</h3><div class="us-list us-partof">${inUps.map((q) => row('up', { id: q.id }, `<span class="us-row-t">${tag(q.tag)} ${L.N(q.typeName)}</span>`, '')).join('')}</div>` : ''); }
       const eqs = u ? (u.self ? [u.self] : []).concat(u.eq) : [];
       return head
         + `<h3 class="us-h">${L.T('Open here')} · ${iss.length}</h3>${iss.length ? `<div class="us-list">${iss.map((x) => issueRow(L, x)).join('')}</div>` : `<p class="us-quiet">${L.T('Nothing open here.')}</p>`}`
@@ -491,7 +521,7 @@
         const sum = (n, label, cls, to) => `<button type="button" class="us-sum-b ${cls}" data-act="nav" data-to="${to}"><b>${n}</b><span>${label}</span></button>`;
         return briefCard(L)
           + `<div class="us-sum">${sum(iss.length, L.T('Open issues'), worst ? 'is-' + worst.band : '', 'issues')}${sum(over, L.T('Overdue'), over ? 'is-late' : '', 'tasks')}${sum(td.length, L.T('Tasks today'), '', 'tasks')}</div>`
-          + (lead() ? slipCards(L) : '')
+          + homeReadings(L) + (lead() ? slipCards(L) : '')
           + `<h2 class="us-h" data-anchor="proc">${L.T('Processes')} · ${VM().ups.length}</h2>` + upList(L, 'home');
       },
       up(L, id) { return place(L, 'up', id); },
@@ -503,7 +533,7 @@
       issues(L) {
         const vm = VM(); const all = issues().slice().sort((a, b) => (SEV_RANK[a.band] - SEV_RANK[b.band]) || (a.openedMin - b.openedMin));
         const G = [{ g: 'st', label: 'Status', of: issueState, opts: [{ v: 'new', label: L.T('Not started') }, { v: 'mine', label: L.T('You are on it') }, { v: 'done', label: L.T('Closed') }] },
-          { g: 'sev', label: 'Severity', of: (x) => x.band, opts: ['emergency', 'major', 'minor', 'caution'].map((b) => ({ v: b, label: L.T(cap(b)) })) }, stageGroup(L, (x) => x.stage)];
+          { g: 'sev', label: 'Severity', of: (x) => x.band, opts: ['emergency', 'major', 'minor', 'caution'].map((b) => ({ v: b, label: L.T(cap(b)) })) }, stageGroup(L, (x) => x.stages || x.stage)];
         const shown = facet('issues', all, G); const open = shown.filter((x) => issueState(x) !== 'done'); const closed = shown.filter((x) => issueState(x) === 'done');
         if (!all.length) return `<p class="us-quiet">${L.T('No issue is open.')}</p>`;
         return fbar(L, 'issues', G, all.length, shown.length) + (!shown.length ? fnone(L, 'issues')
@@ -512,11 +542,11 @@
       issue(L, id) {
         const vm = VM(); const x = issueOf(id); if (!x) return ''; const r = ir(id); const cause = r.causeId ? x.causes.find((c) => c.id === r.causeId) : null;
         const at = x.eqId && vm.eqById(x.eqId) && !vm.eqById(x.eqId).isUp ? ['eq', x.eqId] : x.upId && x.upId !== '@loose' ? ['up', x.upId] : null;
-        const head = `<header class="us-pagehead us-ih us-ih-${esc(x.band)}"><p class="us-row-s">${sevChip(L, x.band)}${statusChip(L, x)}<span class="us-ago">${agoText(L, x.openedMin)}</span></p><h2>${L.N(x.title)}</h2><p class="us-row-s">${at ? `<button type="button" class="us-tagb" data-act="${at[0]}" data-id="${esc(at[1])}">${tag(x.tag)}${ICON.chev}</button>` : tag(x.tag)}${stageChip(L, vm, x.stage)}${critChip(L, x.tier)}</p>${x.eqName ? `<p class="us-row-n">${esc(x.eqName)}</p>` : ''}</header>`;
+        const head = `<header class="us-pagehead us-ih us-ih-${esc(x.band)}"><p class="us-row-s">${sevChip(L, x.band)}${statusChip(L, x)}<span class="us-ago">${agoText(L, x.openedMin)}</span></p><h2>${L.N(x.title)}</h2><p class="us-row-s">${at ? `<button type="button" class="us-tagb" data-act="${at[0]}" data-id="${esc(at[1])}">${tag(x.tag)}${ICON.chev}</button>` : tag(x.tag)}${stageChip(L, vm, x.stage)}${critChip(L, x.tier)}</p>${x.eqName ? `<p class="us-row-n">${esc(x.eqName)}</p>` : ''}${arr(x.upIds).length > 1 ? `<p class="us-row-s us-serves"><span class="us-row-k">${L.T('Takes part in')}</span>${x.upIds.map((id) => vm.upOf(id)).filter(Boolean).map((u) => `<button type="button" class="us-tagb" data-act="up" data-id="${esc(u.id)}">${tag(u.tag)}</button>`).join('')}</p>` : ''}</header>`;
         if (r.status === 'open') return head + `<h3 class="us-h">${L.T('What fired')}</h3><div class="us-box">${firedHtml(L, x)}</div><h3 class="us-h">${L.T('Who was told')}</h3><div class="us-box"><p>${L.N(vm.who(x.band).now || '') || L.T('Shown in the app and the morning email. Nobody is reminded.')}</p></div><h3 class="us-h">${L.T('If it stays open')}</h3><div class="us-box">${whoLines(L, x)}</div><div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="i-start">${L.T('Start working on it')}</button></div><p class="us-alt"><button type="button" class="us-lnk" data-act="i-false">${L.T('Not a real problem')}</button></p>`;
         if (r.status === 'started') return head + `<h3 class="us-h">${L.T('What did you find?')}</h3>${x.causes.length ? `<p class="us-sub">${L.T('Pick the cause. Its fix steps open next.')}</p><div class="us-list">${x.causes.map((c) => row('i-cause', { cid: c.id }, `<span class="us-row-t">${L.N(c.name)}</span><span class="us-row-s">${c.fix ? infoChip(L.T('Fix: {n} steps', { n: c.fix.steps.length })) : infoChip(L.T('No fix steps written yet'))}</span>`, '')).join('')}${row('i-none', {}, `<span class="us-row-t">${L.T('None of these')}</span>`, '')}</div>` : `<p class="us-quiet">${L.T('No causes are listed for this issue yet. Tell the Lead what you found.')}</p><div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="i-none">${L.T('Done')}</button></div>`}`;
         if (r.status === 'fixing' && cause && cause.fix) return head + `<p class="us-cause"><span>${L.T('Cause')}</span> ${L.N(cause.name)}</p><h3 class="us-h">${L.T('The fix')} · ${String(cause.fix.name).replace(/^Fix:\s*/i, '').trim() === String(cause.name).trim() ? L.T('{n} steps', { n: cause.fix.steps.length }) : L.N(cause.fix.name)}</h3>` + runner(L, cause.fix, r.run, { finish: L.T('Check it worked') });
-        if (r.status === 'verify') return head + `<p class="us-cause"><span>${L.T('Cause')}</span> ${cause ? L.N(cause.name) : ''}</p><h3 class="us-h">${L.T('Check it worked')}</h3><div class="us-box">${x.src === 'limit' ? `${bandBar(x)(x.okVal, 'is-ok')}<dl class="us-kv"><div><dt>${L.T('Now')}</dt><dd class="us-num">${esc(vm.fmtVal(x.okVal, x.unit, x.kindR))}</dd></div><div><dt>${L.T('Limit')}</dt><dd class="us-num">${esc(vm.fmtVal(x.limit, x.unit, x.kindR))}</dd></div></dl><p class="us-okline">${ICON.check} ${L.T('The reading is back inside its limits.')} ${chip('us-c-sample', L.T('Sample'))}</p>` : `<p>${L.T('Is the problem gone?')}</p>`}</div><div class="us-foot"><button type="button" class="us-btn" data-act="i-again">${L.T('Pick another cause')}</button><button type="button" class="us-btn us-primary" data-act="i-close">${L.T('Close the issue')}</button></div>`;
+        if (r.status === 'verify') return head + `<p class="us-cause"><span>${L.T('Cause')}</span> ${cause ? L.N(cause.name) : ''}</p><h3 class="us-h">${L.T('Check it worked')}</h3><div class="us-box">${x.src === 'limit' || x.src === 'calc' ? `${bandBar(x)(x.okVal, 'is-ok')}<dl class="us-kv"><div><dt>${L.T('Now')}</dt><dd class="us-num">${esc(vm.fmtVal(x.okVal, x.unit, x.kindR))}</dd></div><div><dt>${L.T('Limit')}</dt><dd class="us-num">${esc(vm.fmtVal(x.limit, x.unit, x.kindR))}</dd></div></dl><p class="us-okline">${ICON.check} ${L.T('The reading is back inside its limits.')} ${chip('us-c-sample', L.T('Sample'))}</p>` : `<p>${L.T('Is the problem gone?')}</p>`}</div><div class="us-foot"><button type="button" class="us-btn" data-act="i-again">${L.T('Pick another cause')}</button><button type="button" class="us-btn us-primary" data-act="i-close">${L.T('Close the issue')}</button></div>`;
         const sum = cause && cause.fix && r.run ? `<dl class="us-kv us-kv-1"><div><dt>${L.T('Cause')}</dt><dd>${L.N(cause.name)}</dd></div><div><dt>${L.T('Steps done')}</dt><dd class="us-num">${cause.fix.steps.length}</dd></div>${Object.keys(r.run.val).length ? `<div><dt>${L.T('Readings you entered')}</dt><dd class="us-num">${Object.keys(r.run.val).map((k) => esc(r.run.val[k])).join(', ')}</dd></div>` : ''}</dl>` : '';
         return head + `<div class="us-done">${ICON.check}<h3>${r.status === 'false' ? L.T('Closed as a false alarm') : r.status === 'lead' ? L.T('The Lead has been told.') : L.T('Issue closed')}</h3></div>${sum}<div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="nav" data-to="issues">${L.T('Back to issues')}</button></div>`;
       },
@@ -677,7 +707,7 @@
   }
 
   /* ── states a reviewer can jump to ────────────────────────────────────────────────────────────────────── */
-  const state = (o) => Object.assign({ role: 'op', access: [DEFAULT], plant: DEFAULT, stack: [['home']], q: '', f: {}, open: {}, sheet: null, recent: [], ai: { msgs: [], ctx: null }, by: {}, lang: null }, o || {});
+  const state = (o) => Object.assign({ role: 'op', access: [DEFAULT], plant: DEFAULT, stack: [['home']], q: '', f: {}, open: {}, sheet: null, recent: [], ai: { msgs: [], ctx: null }, by: {}, lang: null, homeSample: false }, o || {});
   const mine = (s) => s.by[s.plant] || (s.by[s.plant] = newPlantState());
   function runTo(flow, k) { const R = newRun(); R.started = true; R.i = k; arr(flow.steps).slice(0, k).forEach((s) => { R.done[s.id] = true; if (s.type === 'reading') R.val[s.id] = '0.4'; if (s.photo) R.photo[s.id] = true; if (s.type === 'question') R.ans[s.id] = 'Yes'; if (s.type === 'wait') R.wait[s.id] = true; }); return R; }
   function presets(VM) {
@@ -727,6 +757,10 @@
     if (i3 && c3) PR.fixLink = () => { const s = st({ stack: [['issues'], ['issue', i3.id]] }); const k = idx(c3.fix, (q) => !!q.link, 0); const R = runTo(c3.fix, k); R.link[c3.fix.steps[k].id] = true; mine(s).ir[i3.id] = { status: 'fixing', causeId: c3.id, run: R }; return s; };
     PR.report = () => st({ stack: [['report']] });
     PR.lead = () => st({ role: 'lead' });
+    /* 18 Dec: readings on the home page by role (a sample pick where the console has none yet), a shared blower, a calculated value */
+    PR.homeRd = () => st({ homeSample: true }); PR.homeRdLead = () => st({ role: 'lead', homeSample: true }); PR.homeRdSenior = () => st({ role: 'senior', homeSample: true }); PR.homeRdHi = () => { const s = st({ homeSample: true }); s.lang = 'hi'; return s; };
+    { const sh = VM.issues.find((x) => arr(x.upIds).length > 1); if (sh) { PR.sharedList = () => st({ stack: [['issues']] }); PR.sharedIssue = () => st({ stack: [['issues'], ['issue', sh.id]] }); if (sh.eqId) PR.sharedEq = () => st({ stack: [['issues'], ['eq', sh.eqId]] }); PR.sharedUp = () => st({ stack: [['home'], ['up', sh.upIds[1]]] }); }
+      const ci = VM.issues.find((x) => x.src === 'calc'); if (ci) PR.calcIssue = () => st({ stack: [['issues'], ['issue', ci.id]] }); }
     PR.lang = () => st({ stack: [['home'], ['lang']] });
     /* several plants */
     PR.onePlant = () => st();

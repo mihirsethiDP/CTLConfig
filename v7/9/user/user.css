@@ -317,3 +317,21 @@ button { font: inherit; color: inherit; }
   .pg-fr { width: 100%; } .pg-frames { gap: 22px; }
   .pg-where { white-space: normal; }
 }
+
+/* 18 Dec: the readings and calculated values picked for a role's home page (home79.js) */
+.us-rd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.us-rd-c { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--line-2); border-radius: 12px; background: var(--surface); color: inherit; font: inherit; text-align: left; }
+button.us-rd-c { cursor: pointer; }
+button.us-rd-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.us-rd-n { font-size: 12.5px; font-weight: 600; line-height: 1.25; color: var(--ink-2); overflow-wrap: anywhere; }
+.us-rd-v { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.us-rd-v b { font-size: 24px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.us-rd-v i { font-style: normal; font-size: 13px; color: var(--ink-3); }
+.us-rd-c.is-ok { border-left-color: var(--ok-ink, #2e7d5b); }
+.us-rd-c.is-caution { border-left-color: var(--sev-caution); } .us-rd-c.is-minor { border-left-color: var(--sev-minor); }
+.us-rd-c.is-major { border-left-color: var(--sev-major); } .us-rd-c.is-emergency { border-left-color: var(--sev-emergency); }
+/* 18 Dec: equipment that takes part in several processes names each of them */
+.us-serves { margin-top: 6px; align-items: center; }
+.us-serves .us-tagb { padding: 2px 4px; }
+
+.pg-new.pg-old { border-color: var(--line); background: var(--surface); }

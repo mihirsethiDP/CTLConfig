@@ -33,3 +33,24 @@ input.dy-expr { font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Co
 }
 .ua-calc { flex: 1 1 100%; font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; }
 .ua-calc b { color: var(--ink); }
+
+/* v7/9, 18 Dec: limits on a calculated value */
+.dy-lim { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.dy-ls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dy-ls b { font-weight: 600; }
+.dy-would { padding: 6px 10px; border-radius: 8px; background: var(--warn-tint, #fbf3e2); color: var(--ink); }
+.dy-bar { margin: 6px 0 14px; }
+.dy-tg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 6px 0; }
+.dy-tg-k { min-width: 76px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.dy-tg-i { display: inline-flex; align-items: center; gap: 6px; }
+.dy-hold { display: inline-flex; align-items: center; gap: 8px; }
+.dy-hold input { width: 96px; }
+.dy-lrs { display: grid; gap: 8px; }
+.dy-lr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.dy-lr-k { display: inline-flex; align-items: center; gap: 6px; min-width: 150px; font-size: 13px; font-weight: 600; }
+.dy-lr select { max-width: 260px; }
+
+/* v7/9, 18 Dec: what opens the phone's home page, by role (home79.js) */
+.hp-part + .hp-part { margin-top: 18px; }
+.hp-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 8px; }
+.hp-add select { max-width: 420px; }

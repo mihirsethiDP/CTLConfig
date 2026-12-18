@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="user.css?v=5">
+<link rel="stylesheet" href="user.css?v=6">
 </head>
 <body>
 
@@ -26,7 +26,16 @@
 
 <main class="pg-wrap">
 
-<section class="pg-new" aria-labelledby="new-h">
+<section class="pg-new" aria-labelledby="new18-h">
+  <h2 id="new18-h">New, 18 Dec</h2>
+  <ul>
+    <li><b>Readings on the home page, by role.</b> In the console a short list of readings and calculated values is picked for the Operator, the Lead and the Senior Lead. Each sees their own at the top of Overview: the value now, and whether it is inside its limits.</li>
+    <li><b>A calculated value can open an issue.</b> A calculated value now takes limits of its own, as a reading does. Past a line it opens an issue named after it, and the issue says which sensors it was worked out from.</li>
+    <li><b>Equipment in several processes.</b> An issue on a blower that feeds two tanks is still one issue, listed once. It now names every process the blower takes part in, and each of them shows it.</li>
+  </ul>
+</section>
+
+<section class="pg-new pg-old" aria-labelledby="new-h">
   <h2 id="new-h">Simpler, 29 Nov</h2>
   <ul>
     <li><b>Process, not unit process.</b> On these screens a unit process is called a process. Stage means one of the six stages and nothing else.</li>
@@ -51,6 +60,8 @@
     <li><a href="#s-lead"><b>What the Lead sees</b><span>Driven by the criticality timelines (late tasks) and the severity timelines (issues not started).</span></a></li>
     <li><a href="#s-plants"><b>Several plants</b><span>Driven by the plants a person is assigned to. One plant: no selector.</span></a></li>
     <li><a href="#s-ask"><b>The assistant</b><span>Driven by everything the console holds for the one plant, and nothing outside it.</span></a></li>
+    <li><a href="#s-home"><b>Readings on the home page, by role</b><span>Driven by the picks made per role on the plant's Readings page, and by the limits on each value.</span></a></li>
+    <li><a href="#s-shared"><b>Equipment that takes part in several processes</b><span>Driven by the structure: a blower listed under each tank it feeds.</span></a></li>
     <li><a href="#s-lang"><b>Language</b><span>Driven by the operator text kept per language: English, Hindi, Marathi, Tamil.</span></a></li>
   </ol>
 </section>
@@ -83,7 +94,9 @@
         <button type="button" class="pg-btn" data-jump="lead">6 · What the Lead sees</button>
         <button type="button" class="pg-btn" data-jump="plants">7 · Several plants</button>
         <button type="button" class="pg-btn" data-jump="ask">8 · The assistant</button>
-        <button type="button" class="pg-btn" data-jump="lang">9 · Language</button>
+        <button type="button" class="pg-btn" data-jump="homeRd">9 · Readings on the home page</button>
+        <button type="button" class="pg-btn" data-jump="sharedIssue">10 · Equipment in several processes</button>
+        <button type="button" class="pg-btn" data-jump="lang">11 · Language</button>
         <button type="button" class="pg-btn q" data-reset="1">Start again</button>
       </div>
     </div>
@@ -194,6 +207,8 @@
   <div class="pg-card">
     <h2>Not built here</h2>
     <ul>
+      <li>A home page for the two non-operating roles. The picks cover the Operator, the Lead and the Senior Lead.</li>
+      <li>A task raised by a calculated value: the console sets it, the phone shows only the issue it opens.</li>
       <li>Voice, for search or for the assistant.</li>
       <li>Loading and no-signal states.</li>
       <li>Diagnostic flows: this build has the person pick the cause, then follow its fix flow.</li>
@@ -209,6 +224,6 @@
 </main>
 
 <script>window.V7_NO_V6_SHELL = true; window.V7_VARIANT = '1'; window.V7_BUILD = '3';</script>
-<script src="loader.js?v=8"></script>
+<script src="loader.js?v=10"></script>
 </body>
 </html>
