@@ -1,6 +1,6 @@
 /* v7/9 · user/user.js — what a plant's people see on the phone, drawn from what the configuration console set up.
-   v7/10: a fix step carries one quiet button, "Watch how". Asked for, a short video of that step shows under it
-   (walk.js). It is only something to refer to: nothing waits on it. It is offered on fixes only, never on a task.
+   v7/10: a fix step carries one button, "Watch how", where real footage of its job was found (watch.js, videos.js).
+   Tapped, the video plays under the step. It is only something to refer to: nothing waits on it. Fixes only, never a task.
    Nothing here is typed in by hand for a screen: the stages, the processes, the equipment and its criticality, the tasks and
    their flows, the limits an alert fires on, who is told and when, and the root causes with their fix flows are all read from
    the same saved state the console writes (same browser, same origin). Accept a task in the console and it appears here; change
@@ -16,7 +16,7 @@
 (function () {
   'use strict';
   const W = window; const DEFAULT = 'digitalpaani';
-  const V = () => W.V7; const C = () => W.CTL; const F = () => W.US_FIND; const A = () => W.US_ASSIST; const WK = () => W.US_WALK;
+  const V = () => W.V7; const C = () => W.CTL; const F = () => W.US_FIND; const A = () => W.US_ASSIST; const WK = () => W.US_WATCH;
   const arr = (x) => (Array.isArray(x) ? x : []);
   const safe = (fn, d) => { try { const r = fn(); return r == null ? d : r; } catch (e) { return d; } };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -200,7 +200,6 @@
   const newRun = () => ({ started: false, i: 0, done: {}, val: {}, photo: {}, ans: {}, wait: {}, link: {}, fin: false });
   const stepOk = (s, R) => { if (!s) return true; if (s.photo === 'required' && !R.photo[s.id]) return false; if (s.type === 'reading') return R.val[s.id] !== '' && R.val[s.id] != null && isFinite(+R.val[s.id]); if (s.type === 'question') return !!R.ans[s.id]; if (s.type === 'wait') return !!R.wait[s.id]; return true; };
   /* v7/10: what a step's video is told about the issue it is shown on: the equipment's type and tag, and the unit of a reading */
-  const walkCtx = (vm, x) => { const e = x && x.eqId ? safe(() => vm.eqById(x.eqId), null) : null; return { type: e ? e.typeName || null : null, tag: x && x.tag ? x.tag : '', unitOf: (k) => safe(() => vm.unitOf(k), '') }; };
   const stepWhy = (L, s, R) => (s.photo === 'required' && !R.photo[s.id] ? L.T('A photo is needed for this step') : s.type === 'reading' ? L.T('Enter a number') : s.type === 'question' ? L.T('Answer yes or no') : s.type === 'wait' ? L.T('Wait until the time is up') : '');
   const newPlantState = () => ({ tr: {}, ir: {}, added: [], reminded: {}, rep: {} });
 
@@ -326,7 +325,7 @@
       const lk = VM().linkOf(s);
       if (lk) ctl += `<div class="us-link"><p class="us-link-h">${L.T('This step has its own task')}</p><p class="us-link-n">${L.N(lk.name)} · ${L.T('{n} steps', { n: lk.steps.length })}</p>${lk.steps.length ? `<button type="button" class="us-btn us-btn-q" data-act="link">${R.link[s.id] ? L.T('Hide its steps') : L.T('See its steps')}</button>${R.link[s.id] ? `<ol class="us-link-s">${lk.steps.map((q) => `<li>${L.N(q.text)}</li>`).join('')}</ol>` : ''}` : ''}</div>`;
       const all = `<details class="us-all"${S().open.all ? ' open' : ''} data-keep="all"><summary>${L.T('All steps')} · ${n}</summary><ol>${st.map((q, k) => `<li class="${k < i ? 'is-done' : k === i ? 'is-on' : ''}">${k < i ? ICON.check : ''}<span>${L.N(q.text)}</span></li>`).join('')}</ol></details>`;
-      return `<div class="us-run"><div class="us-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><span style="width:${(i / n) * 100}%"></span></div><p class="us-stepn">${L.T('Step {n} of {m}', { n: i + 1, m: n })}</p><p class="us-step">${L.N(s.text)}</p>${o.watch && WK() ? WK().inline(flow, i, L, o.watch, { open: !!S().watch, still: !!I.opts.still }) : ''}${ctl}<p class="us-why" data-why${ok ? ' hidden' : ''}>${stepWhy(L, s, R)}</p>`
+      return `<div class="us-run"><div class="us-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><span style="width:${(i / n) * 100}%"></span></div><p class="us-stepn">${L.T('Step {n} of {m}', { n: i + 1, m: n })}</p><p class="us-step">${L.N(s.text)}</p>${o.watch && WK() ? WK().inline(flow, i, L, { open: S().watch === flow.id + ':' + i, still: !!I.opts.still }) : ''}${ctl}<p class="us-why" data-why${ok ? ' hidden' : ''}>${stepWhy(L, s, R)}</p>`
         + `<div class="us-foot">${i > 0 ? `<button type="button" class="us-btn" data-act="prev">${L.T('Back')}</button>` : '<span></span>'}<button type="button" class="us-btn us-primary" data-act="next"${ok ? '' : ' disabled'}>${i < n - 1 ? L.T('Next') : o.finish}</button></div>${all}</div>`;
     }
 
@@ -519,7 +518,7 @@
         const head = `<header class="us-pagehead us-ih us-ih-${esc(x.band)}"><p class="us-row-s">${sevChip(L, x.band)}${statusChip(L, x)}<span class="us-ago">${agoText(L, x.openedMin)}</span></p><h2>${L.N(x.title)}</h2><p class="us-row-s">${at ? `<button type="button" class="us-tagb" data-act="${at[0]}" data-id="${esc(at[1])}">${tag(x.tag)}${ICON.chev}</button>` : tag(x.tag)}${stageChip(L, vm, x.stage)}${critChip(L, x.tier)}</p>${x.eqName ? `<p class="us-row-n">${esc(x.eqName)}</p>` : ''}</header>`;
         if (r.status === 'open') return head + `<h3 class="us-h">${L.T('What fired')}</h3><div class="us-box">${firedHtml(L, x)}</div><h3 class="us-h">${L.T('Who was told')}</h3><div class="us-box"><p>${L.N(vm.who(x.band).now || '') || L.T('Shown in the app and the morning email. Nobody is reminded.')}</p></div><h3 class="us-h">${L.T('If it stays open')}</h3><div class="us-box">${whoLines(L, x)}</div><div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="i-start">${L.T('Start working on it')}</button></div><p class="us-alt"><button type="button" class="us-lnk" data-act="i-false">${L.T('Not a real problem')}</button></p>`;
         if (r.status === 'started') return head + `<h3 class="us-h">${L.T('What did you find?')}</h3>${x.causes.length ? `<p class="us-sub">${L.T('Pick the cause. Its fix steps open next.')}</p><div class="us-list">${x.causes.map((c) => row('i-cause', { cid: c.id }, `<span class="us-row-t">${L.N(c.name)}</span><span class="us-row-s">${c.fix ? infoChip(L.T('Fix: {n} steps', { n: c.fix.steps.length })) : infoChip(L.T('No fix steps written yet'))}</span>`, '')).join('')}${row('i-none', {}, `<span class="us-row-t">${L.T('None of these')}</span>`, '')}</div>` : `<p class="us-quiet">${L.T('No causes are listed for this issue yet. Tell the Lead what you found.')}</p><div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="i-none">${L.T('Done')}</button></div>`}`;
-        if (r.status === 'fixing' && cause && cause.fix) return head + `<p class="us-cause"><span>${L.T('Cause')}</span> ${L.N(cause.name)}</p><h3 class="us-h">${L.T('The fix')} · ${String(cause.fix.name).replace(/^Fix:\s*/i, '').trim() === String(cause.name).trim() ? L.T('{n} steps', { n: cause.fix.steps.length }) : L.N(cause.fix.name)}</h3>` + runner(L, cause.fix, r.run, { finish: L.T('Check it worked'), watch: walkCtx(vm, x) });
+        if (r.status === 'fixing' && cause && cause.fix) return head + `<p class="us-cause"><span>${L.T('Cause')}</span> ${L.N(cause.name)}</p><h3 class="us-h">${L.T('The fix')} · ${String(cause.fix.name).replace(/^Fix:\s*/i, '').trim() === String(cause.name).trim() ? L.T('{n} steps', { n: cause.fix.steps.length }) : L.N(cause.fix.name)}</h3>` + runner(L, cause.fix, r.run, { finish: L.T('Check it worked'), watch: true });
         if (r.status === 'verify') return head + `<p class="us-cause"><span>${L.T('Cause')}</span> ${cause ? L.N(cause.name) : ''}</p><h3 class="us-h">${L.T('Check it worked')}</h3><div class="us-box">${x.src === 'limit' ? `${bandBar(x)(x.okVal, 'is-ok')}<dl class="us-kv"><div><dt>${L.T('Now')}</dt><dd class="us-num">${esc(vm.fmtVal(x.okVal, x.unit, x.kindR))}</dd></div><div><dt>${L.T('Limit')}</dt><dd class="us-num">${esc(vm.fmtVal(x.limit, x.unit, x.kindR))}</dd></div></dl><p class="us-okline">${ICON.check} ${L.T('The reading is back inside its limits.')} ${chip('us-c-sample', L.T('Sample'))}</p>` : `<p>${L.T('Is the problem gone?')}</p>`}</div><div class="us-foot"><button type="button" class="us-btn" data-act="i-again">${L.T('Pick another cause')}</button><button type="button" class="us-btn us-primary" data-act="i-close">${L.T('Close the issue')}</button></div>`;
         const sum = cause && cause.fix && r.run ? `<dl class="us-kv us-kv-1"><div><dt>${L.T('Cause')}</dt><dd>${L.N(cause.name)}</dd></div><div><dt>${L.T('Steps done')}</dt><dd class="us-num">${cause.fix.steps.length}</dd></div>${Object.keys(r.run.val).length ? `<div><dt>${L.T('Readings you entered')}</dt><dd class="us-num">${Object.keys(r.run.val).map((k) => esc(r.run.val[k])).join(', ')}</dd></div>` : ''}</dl>` : '';
         return head + `<div class="us-done">${ICON.check}<h3>${r.status === 'false' ? L.T('Closed as a false alarm') : r.status === 'lead' ? L.T('The Lead has been told.') : L.T('Issue closed')}</h3></div>${sum}<div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="nav" data-to="issues">${L.T('Back to issues')}</button></div>`;
@@ -619,7 +618,7 @@
     function act(name, d) {
       d = d || {}; const id = d.id; const r = route(); const cr = curRun(); const from = r[0];
       /* v7/10: the video of a fix step is shown or hidden as the person asks, and stays that way from step to step */
-      if (name === 'wt-toggle' || name === 'wt-again') { if (!WK() || !cr || cr.kind !== 'fix') return; if (name === 'wt-toggle') S().watch = !S().watch; draw({ keep: true }); return; }
+      if (name === 'wt-toggle') { if (!WK() || !cr || cr.kind !== 'fix') return; const at = Math.max(0, Math.min(cr.R.i || 0, cr.flow.steps.length - 1)); if (!WK().videoOf(cr.flow, at, lang())) return; const k = cr.flow.id + ':' + at; S().watch = S().watch === k ? '' : k; draw({ keep: true }); return; }
       if (name === 'nav') { S().stack = [[d.to]]; S().sheet = null; if (d.to === 'report') P().rep = {}; draw(); top(); return; }
       if (name === 'go') { if (from === d.to) return; go([d.to]); return; }
       if (name === 'back') { if (from === 'report' && P().rep && P().rep.eqId) { P().rep.eqId = null; draw(); return; } if (from === 'report' && P().rep && P().rep.upId) { P().rep = {}; draw(); return; } if (S().stack.length > 1) S().stack.pop(); draw(); top(); return; }
@@ -678,13 +677,13 @@
     });
     el.addEventListener('toggle', (ev) => { const d = ev.target; const k = d && d.getAttribute && d.getAttribute('data-keep'); if (k) S().open[k] = d.open; }, true);
     I.draw = draw; I.set = (s) => { I.S = s; draw(); top(); }; I.route = route; I.lang = lang; I.act = act; I.vm = VM; I.html = () => el.innerHTML;
-    I.watching = () => !!S().watch;
+    I.watching = () => S().watch || '';
     I.ask = (text) => A().ask(ixOf(VM()), VM(), sit(), text, S().ai.ctx, word); I.pressing = pressing;
     draw(); return I;
   }
 
   /* ── states a reviewer can jump to ────────────────────────────────────────────────────────────────────── */
-  const state = (o) => Object.assign({ role: 'op', access: [DEFAULT], plant: DEFAULT, stack: [['home']], q: '', f: {}, open: {}, sheet: null, recent: [], ai: { msgs: [], ctx: null }, by: {}, lang: null, watch: false }, o || {});
+  const state = (o) => Object.assign({ role: 'op', access: [DEFAULT], plant: DEFAULT, stack: [['home']], q: '', f: {}, open: {}, sheet: null, recent: [], ai: { msgs: [], ctx: null }, by: {}, lang: null, watch: '' }, o || {});
   const mine = (s) => s.by[s.plant] || (s.by[s.plant] = newPlantState());
   function runTo(flow, k) { const R = newRun(); R.started = true; R.i = k; arr(flow.steps).slice(0, k).forEach((s) => { R.done[s.id] = true; if (s.type === 'reading') R.val[s.id] = '0.4'; if (s.photo) R.photo[s.id] = true; if (s.type === 'question') R.ans[s.id] = 'Yes'; if (s.type === 'wait') R.wait[s.id] = true; }); return R; }
   function presets(VM) {
@@ -730,10 +729,11 @@
       const at = (status, extra) => { const s = st({ stack: [['issues'], ['issue', i1.id]] }); mine(s).ir[i1.id] = Object.assign({ status, causeId: null, run: null }, extra || {}); return s; };
       PR.issueOpen = () => at('open'); PR.issueCauses = () => at('started');
       if (c1) { PR.fixStep = () => at('fixing', { causeId: c1.id, run: runTo(c1.fix, 0) }); PR.fixReading = () => at('fixing', { causeId: c1.id, run: runTo(c1.fix, idx(c1.fix, (s) => s.type === 'reading', idx(c1.fix, (s, k) => k > 0 && (!!s.photo || s.type === 'question'), Math.min(1, c1.fix.steps.length - 1)))) }); PR.verify = () => at('verify', { causeId: c1.id, run: runTo(c1.fix, c1.fix.steps.length - 1) }); PR.closed = () => at('closed', { causeId: c1.id, run: runTo(c1.fix, c1.fix.steps.length - 1) });
-        /* v7/10: the optional video of a fix step: not asked for, asked for, on a lock-out, on a reading, in Hindi */
-        if (W.US_WALK) { const mid = Math.min(2, c1.fix.steps.length - 1); const on = (k, lang) => { const s = at('fixing', { causeId: c1.id, run: runTo(c1.fix, k) }); s.watch = true; if (lang) s.lang = lang; return s; };
-          PR.vidOff = () => at('fixing', { causeId: c1.id, run: runTo(c1.fix, mid) }); PR.vidOn = () => on(mid); PR.vidFirst = () => on(0);
-          PR.vidRead = () => on(idx(c1.fix, (q) => q.type === 'reading', c1.fix.steps.length - 1)); PR.vidHi = () => on(mid, 'hi'); }
+        /* v7/10: the video on a fix step: not asked for, asked for, another step with another video, in Hindi, in Tamil */
+        if (W.US_WATCH) { const K = W.US_WATCH; const has = (k) => !!K.videoOf(c1.fix, k, 'en'); const mid = idx(c1.fix, (q, k) => k > 0 && has(k), idx(c1.fix, (q, k) => has(k), 0)); const other = idx(c1.fix, (q, k) => k > mid && has(k) && K.jobOf(c1.fix, k) !== K.jobOf(c1.fix, mid), mid);
+          const on = (k, lang) => { const s = at('fixing', { causeId: c1.id, run: runTo(c1.fix, k) }); s.watch = c1.fix.id + ':' + k; if (lang) s.lang = lang; return s; };
+          PR.vidOff = () => at('fixing', { causeId: c1.id, run: runTo(c1.fix, mid) }); PR.vidOn = () => on(mid); PR.vidOther = () => on(other);
+          PR.vidHi = () => { const s = PR.vidOff(); s.lang = 'hi'; return s; }; PR.vidHiOn = () => on(mid, 'hi'); PR.vidTa = () => { const s = PR.vidOff(); s.lang = 'ta'; return s; }; }
       }
     }
     if (i3 && c3) PR.fixLink = () => { const s = st({ stack: [['issues'], ['issue', i3.id]] }); const k = idx(c3.fix, (q) => !!q.link, 0); const R = runTo(c3.fix, k); R.link[c3.fix.steps[k].id] = true; mine(s).ir[i3.id] = { status: 'fixing', causeId: c3.id, run: R }; return s; };
@@ -761,5 +761,5 @@
   /* a state may carry questions to put to the assistant once it is on screen (used by the review page and the tests) */
   function mount(el, s, opts) { const pending = arr(s.say); delete s.say; const I = App(el, s, Object.assign({ still: true }, opts || {})); if (pending.length) { pending.forEach((q) => I.act('ask-send', { text: q })); } const set0 = I.set; I.set = (n) => { const p = arr(n.say); delete n.say; set0(n); p.forEach((q) => I.act('ask-send', { text: q })); }; return I; }
 
-  W.USER = { vm: null, build, vmOf, plants, mount, presets, state, LANGS, ROLE, globalLang, word, walkCtx, speaker, KEY: DEFAULT, DEFAULT };
+  W.USER = { vm: null, build, vmOf, plants, mount, presets, state, LANGS, ROLE, globalLang, word, speaker, KEY: DEFAULT, DEFAULT };
 })();

@@ -1,0 +1,38 @@
+/* v7/10 · user/watch.css — the video on a fix step (user/watch.js).
+   Not asked for: one button, a picture from the real video with a play mark, its length and its spoken language.
+   Asked for: the video in YouTube's own player, and one button that puts it away. Nothing here is drawn or animated.
+   Also the small pictures of the console's flow page and of the review page (.wt-*). */
+.us-vid { display: grid; gap: 8px; }
+.us-vid-b { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; padding: 6px 12px 6px 6px; border: 1px solid var(--line-2, #d5dbd7); border-radius: 14px; background: var(--surface, #fff); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.us-vid-b:hover { border-color: var(--accent, #3f7d74); }
+.us-vid-b:focus-visible, .us-vid-x:focus-visible, .wt-th:focus-visible { outline: 2px solid var(--accent, #3f7d74); outline-offset: 2px; }
+.us-vid-th, .wt-th { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden; background: #111a19; }
+.us-vid-th img, .us-vid-pic img, .wt-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.us-vid-pl { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; display: grid; place-items: center; border-radius: 50%; background: rgba(17, 26, 25, .8); color: #fff; }
+.us-vid-pl svg { margin-left: 2px; }
+.us-vid-tx { display: grid; gap: 3px; min-width: 0; }
+.us-vid-tx b { font-size: 15.5px; font-weight: 700; line-height: 1.25; color: var(--accent-strong, #2e5e57); overflow-wrap: anywhere; }
+.us-vid-f { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; color: var(--ink-3, #5f6b68); font-variant-numeric: tabular-nums; }
+.us-vid-f span + span::before { content: '·'; margin-right: 8px; }
+.us-vid-pic { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+.us-vid-pic.is-tall { aspect-ratio: 4 / 5; }
+.us-vid-pic iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.us-vid-pic .us-vid-pl { width: 54px; height: 54px; margin: -27px 0 0 -27px; }
+.us-vid-x { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 10px; border: 1px solid var(--line-2, #d5dbd7); border-radius: 999px; background: var(--surface, #fff); color: var(--accent-strong, #2e5e57); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.us-vid-x:hover { border-color: var(--accent, #3f7d74); }
+.us-run .us-vid { margin: 0; }
+
+/* the videos of a flow, step by step: the console's flow page and the review page */
+.wt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.wt-row { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; padding-top: 10px; border-top: 1px solid var(--line, #e3e8e5); }
+.wt-row:first-child { border-top: 0; padding-top: 0; }
+.wt-n { font-size: 12px; font-weight: 700; color: var(--ink-3, #5f6b68); line-height: 1.6; font-variant-numeric: tabular-nums; }
+.wt-b { display: grid; gap: 4px; min-width: 0; }
+.wt-s { margin: 0; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.wt-j { margin: 0; font-size: 12px; font-weight: 600; color: var(--accent-strong, #2e5e57); }
+.wt-row.is-none .wt-j { font-weight: 400; color: var(--ink-3, #5f6b68); }
+.wt-vs { display: flex; flex-wrap: wrap; gap: 10px; }
+.wt-v { display: grid; gap: 2px; width: 132px; font-size: 11.5px; line-height: 1.3; color: var(--ink-2, #3d4744); }
+.wt-v .wt-by { color: var(--ink-3, #5f6b68); overflow-wrap: anywhere; }
+.wt-th .us-vid-pl { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+.wt-th .us-vid-pl svg { width: 16px; height: 16px; }

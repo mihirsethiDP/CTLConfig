@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="user.css?v=7">
-<link rel="stylesheet" href="walk.css?v=4">
+<link rel="stylesheet" href="user.css?v=8">
+<link rel="stylesheet" href="watch.css?v=1">
 </head>
 <body>
 
@@ -31,13 +31,13 @@
 <section class="pg-new" aria-labelledby="walk-h">
   <h2 id="walk-h">New in v7/10: a video on a fix step, if wanted</h2>
   <ul>
-    <li><b>One more button, nothing else.</b> A fix step carries Watch how. The step itself is as it was: the words, the photo, the reading, Next.</li>
-    <li><b>Only to refer to.</b> Asked for, a short video of that step shows under the button. Nothing waits on it and the person is asked nothing.</li>
-    <li><b>Stays as it was left.</b> Shown, it shows on each step of the fix until it is hidden. Hidden, it stays out of the way.</li>
-    <li><b>Made from the step.</b> Nothing is filmed. Each video is drawn from the step's own words, so a flow that is edited has its videos the moment it is saved.</li>
-    <li><b>The plant's own equipment.</b> The picture follows the type of equipment the issue is on, and carries its tag.</li>
+    <li><b>Real footage.</b> Each video is someone doing that job on real equipment, filmed and published on YouTube by its maker. Nothing is drawn.</li>
+    <li><b>Little to read.</b> The button is a picture from the video with a play mark. Under it: how long the video is, and the language it is spoken in, written in that language.</li>
+    <li><b>In the person's language first.</b> Hindi where a Hindi video was found, then one with no speech, then English.</li>
+    <li><b>Only to refer to.</b> Tapped, it plays under the step. Nothing waits on it and the person is asked nothing. Moving to another step puts it away.</li>
+    <li><b>No video, no button.</b> A step whose job has no real footage carries nothing. Nothing is made up to fill the gap.</li>
     <li><b>Fixes only.</b> A task has none.</li>
-    <li><b>Less motion.</b> A person who has asked their phone for less motion sees the step as a still picture, already done.</li>
+    <li><b>Not yet checked.</b> Nobody from operations has watched these videos. Each has to be watched before an operator sees it.</li>
   </ul>
 </section>
 
@@ -63,7 +63,7 @@
     <li><a href="#s-task"><b>A task and its flow</b><span>Driven by the task lines the plant accepted and the flow linked to each task in the library.</span></a></li>
     <li><a href="#s-issue"><b>An alert becomes an issue</b><span>Driven by the limits and times on a reading, and the severity of the limit crossed.</span></a></li>
     <li><a href="#s-fix"><b>The fix flow</b><span>Driven by the root causes of the issue and the fix flow each cause carries.</span></a></li>
-    <li><a href="#s-walk"><b>A video on a fix step, if wanted</b><span>Driven by the steps of the fix flow, and by the type of equipment the issue is on.</span></a></li>
+    <li><a href="#s-walk"><b>A video on a fix step, if wanted</b><span>Driven by the words of each fix step, and by the language the person reads in.</span></a></li>
     <li><a href="#s-lead"><b>What the Lead sees</b><span>Driven by the criticality timelines (late tasks) and the severity timelines (issues not started).</span></a></li>
     <li><a href="#s-plants"><b>Several plants</b><span>Driven by the plants a person is assigned to. One plant: no selector.</span></a></li>
     <li><a href="#s-ask"><b>The assistant</b><span>Driven by everything the console holds for the one plant, and nothing outside it.</span></a></li>
@@ -114,20 +114,16 @@
 <div id="us-gallery"></div>
 
 <section class="pg-lib" id="s-lib" aria-labelledby="lib-h">
-  <header><h2 id="lib-h">Every fix step has one</h2><p>Pick any fix flow of the library and go through its videos a step at a time. Beside them is how each was worked out from the step: where it happens, which part it is about and what is done there. Nothing in the table is typed in for a flow; it is read from the steps. Choose a row to see that step.</p></header>
+  <header><h2 id="lib-h">Which fix steps have a video</h2><p id="wt-sum"></p></header>
+  <div class="pg-card pg-vid-t" id="wt-jobs"></div>
+  <header><h2>One fix, step by step</h2><p>Pick any fix flow of the library to see which of its steps show a video, and which video. A step is matched by its own words; a fix that is one job from start to finish shows that job's video on every step.</p></header>
   <div class="pg-lib-b">
-    <div class="pg-card pg-lib-v" id="wt-lib"></div>
-    <div class="pg-side">
-      <div class="pg-card">
-        <label class="pg-lib-f">Fix flow<select id="wt-pick" aria-label="Fix flow"></select></label>
-        <p class="pg-ctl-n" id="wt-about"></p>
-        <div class="pg-jumps"><button type="button" class="pg-btn" id="wt-prev">Previous fix</button><button type="button" class="pg-btn" id="wt-next">Next fix</button><a class="pg-btn" id="wt-open" href="../prototype.html#/flows">Open the flow in the console</a></div>
-      </div>
-      <div class="pg-card">
-        <span class="pg-k">How each video was worked out</span>
-        <div id="wt-how" class="pg-how-t"></div>
-      </div>
+    <div class="pg-card">
+      <label class="pg-lib-f">Fix flow<select id="wt-pick" aria-label="Fix flow"></select></label>
+      <p class="pg-ctl-n" id="wt-about"></p>
+      <div class="pg-jumps"><button type="button" class="pg-btn" id="wt-prev">Previous fix</button><button type="button" class="pg-btn" id="wt-next">Next fix</button><a class="pg-btn" id="wt-open" href="../prototype.html#/flows">Open the flow in the console</a></div>
     </div>
+    <div class="pg-card" id="wt-how"></div>
   </div>
 </section>
 </div>
@@ -227,20 +223,23 @@
     </ul>
   </div>
   <div class="pg-card">
-    <h2>How a video is made</h2>
+    <h2>Where the videos come from</h2>
     <ul>
-      <li>Where: the type of equipment the issue is on; else the first type the flow is written for; else the words of the flow (the MCC, a pipe line).</li>
-      <li>Which part: the first part of that picture whose words the step uses; a reading goes to the instrument that gives it.</li>
-      <li>What is done: a wait, a reading and a yes or no are shown as such; any other step by its first verb.</li>
-      <li>The picture carries forward: once locked out it stays locked, a filter lifted out stays out, until a step puts it back or restarts.</li>
-      <li>It plays once when it is shown; the round button on the picture plays it again.</li>
+      <li>Found on YouTube on 18 December 2026, by searching each kind of job in English, Hindi, Tamil and Marathi.</li>
+      <li>Kept only where the frames show the job being done on real equipment. Slides, animation and a person only talking were left out.</li>
+      <li>Played from YouTube in its own player. Nothing is copied, cut or stored. The picture on the button is YouTube's own.</li>
+      <li>Matched to a step by the step's words (grease, megger, belt, impeller). A changed step is matched again when it is saved.</li>
+      <li>Not checked: each was picked from its title, channel, length and four still frames. Nobody has watched one through.</li>
+      <li>They belong to other people. A video can be changed or taken down by its maker, and may carry an advert.</li>
     </ul>
   </div>
   <div class="pg-card">
     <h2>Not built here</h2>
     <ul>
-      <li>Filmed video. A video here is drawn from the step. A plant recording its own clip for a step is not built.</li>
-      <li>Sound on a video, and reading a step aloud.</li>
+      <li>The company's own videos. Filming each job once at a plant, in each language, would replace what is borrowed here.</li>
+      <li>Choosing or changing the video of a step in the console. Here the match is by the step's words.</li>
+      <li>Videos without a connection: they play from YouTube, so the phone needs the internet.</li>
+      <li>Reading a step aloud.</li>
       <li>Voice, for search or for the assistant.</li>
       <li>Loading and no-signal states.</li>
       <li>Diagnostic flows: this build has the person pick the cause, then follow its fix flow.</li>

@@ -4,9 +4,9 @@
    If the list cannot be read (opened as a file), a fixed list is used. */
 (function () {
   'use strict';
-  var SKIP = /^(ui7|persona75|peek74|plant7|object7|lib7|work7|flag73|help73|struct73|flows73|ingestui73|calls73|decisions7|guide79|aid79|walk710)\.js/;
+  var SKIP = /^(ui7|persona75|peek74|plant7|object7|lib7|work7|flag73|help73|struct73|flows73|ingestui73|calls73|decisions7|guide79|aid79|watch710)\.js/;
   var FIXED = ['data.js', 'layout-digitalpaani.js', 'catalogue.js', 'flows.js', 'rca.js', 'app.js', 'runtime.js', 'structure73.js', 'nodes73.js', 'uplib79.js', 'names79.js', 'core7.js', 'shadow77.js', 'lang77.js', 'libadd78.js', 'libtrig78.js', 'libflow7.js', 'ovx78.js', 'upalert78.js', 'crit78.js', 'dyn78.js', 'sev78.js', 'own79.js', 'cal78.js', 'plantlib79.js'];
-  var OWN = ['user-lang.js?v=9', 'walk-lang.js?v=3', 'find.js?v=9', 'assist.js?v=9', 'walk-art.js?v=4', 'walk.js?v=5', 'user.js?v=11', 'page.js?v=11'];
+  var OWN = ['user-lang.js?v=9', 'watch-lang.js?v=1', 'find.js?v=9', 'assist.js?v=9', 'videos.js?v=1', 'watch.js?v=1', 'user.js?v=12', 'page.js?v=12'];
   window.US_LOAD = { missing: [], from: '' };
   function load(list) {
     var i = 0;

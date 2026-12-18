@@ -15,7 +15,7 @@ g.location = { hash: '#/plants', href: 'http://localhost/prototype.html#/plants'
 /* the same files, in the same order, as the console's own test */
 const list = eval('[' + fs.readFileSync(path.join(__dirname, 'v77.test.js'), 'utf8').match(/for \(const f of \[([^\]]+)\]/)[1] + ']');
 for (const f of list) vm.runInThisContext(fs.readFileSync(path.join(A, f), 'utf8'), { filename: f });
-for (const f of ['user-lang.js', 'walk-lang.js', 'find.js', 'assist.js', 'walk-art.js', 'walk.js', 'user.js']) vm.runInThisContext(fs.readFileSync(path.join(UD, f), 'utf8'), { filename: 'user/' + f });
+for (const f of ['user-lang.js', 'watch-lang.js', 'find.js', 'assist.js', 'videos.js', 'watch.js', 'user.js']) vm.runInThisContext(fs.readFileSync(path.join(UD, f), 'utf8'), { filename: 'user/' + f });
 g.V7.boot();
 const U = g.USER; const F = g.US_FIND; const AS = g.US_ASSIST;
 const results = [];
@@ -170,41 +170,40 @@ check('assistant', `it answers ${Q.length} questions asked in English, Hindi, Ma
   check('walk', 'Overview to a process to its equipment and back', !!e && I.route()[0] === 'home' && I.S.stack.length === 1); }
 check('walk', 'every review frame draws', Object.keys(html).every((k) => html[k].length > 500 && /us-nav/.test(html[k])), `${Object.keys(html).length} frames`);
 
-/* ── v7/10: the optional video on a fix step ── */
-{ const K = g.US_WALK; const ART = g.US_ART; const lib = g.CTL.S.lib; const fx = lib.flows.filter((f) => K.isFix(f, lib.causes)); const byId = (id) => lib.flows.find((f) => f.id === id);
-  const named = new Set(lib.causes.map((c) => c.fix).filter(Boolean));
-  check('video', 'every flow a root cause names as its fix has videos, and no task or diagnostic flow does', fx.length > 200 && fx.every((f) => f.use === 'fix' || named.has(f.id)) && lib.flows.filter((f) => f.kind === 'diagnostic').every((f) => !K.isFix(f, lib.causes)) && lib.flows.some((f) => f.use === 'pm' && !named.has(f.id) && !K.isFix(f, lib.causes)), `${fx.length} flows`);
-  let bad = ''; let scenes = 0; let found = 0;
-  fx.forEach((f) => { try { const sc = K.script(f, {}); if (sc.shots.length !== f.steps.length) bad = bad || f.id + ' count'; sc.shots.forEach((sh, i) => { scenes++; if (sh.own) found++; if (!ART.parts(sh.set, sh.v)[sh.focus]) bad = bad || `${f.id} step ${i + 1}: no part ${sh.focus}`;
-    const h = K.clip(f, i, K.EN, {}); if (!/^<svg class="wt-svg[^>]*viewBox="0 0 320 300"/.test(h) || /undefined|NaN|\[object/.test(h)) bad = bad || `${f.id} step ${i + 1}`; }); } catch (e) { bad = bad || `${f.id}: ${e.message}`; } });
-  check('video', 'every step of every fix has a video', !bad && scenes > 500, bad || `${scenes} steps`);
-  check('video', 'most steps name the part they are about', found / scenes > 0.6, `${found} of ${scenes} steps`);
-  const mt = byId('f_motor_trip'); const setOf = (type) => { const sh = K.script(mt, { type }).shots[1]; return sh.set + ':' + sh.v; };
-  check('video', 'the picture follows the equipment the issue is on', setOf('Blower') === 'machine:blower' && setOf('Pump') === 'machine:pump' && setOf('Mechanical Screen') === 'screen:' && setOf('Agitator') === 'basin:mix', ['Blower', 'Pump', 'Mechanical Screen', 'Agitator'].map(setOf).join(' '));
-  { const sc = K.script(byId('f_blower'), {}); const lk = sc.shots.map((sh) => sh.st.lock).join(); const up = sc.shots.map((sh) => sh.st.flags['out:filter'] || 'no').join(); const run = sc.shots.map((sh) => sh.st.run).join();
-    check('video', 'the picture carries forward: locked out stays locked, a filter lifted out stays out, until the restart', lk === 'in,on,on,on,on,out,no' && up === 'no,in,yes,yes,yes,out,no' && run === 'down,off,off,off,off,up,on', `${lk} | ${up} | ${run}`);
-    check('video', 'a step is read from its own words: the part, and what is done there', sc.shots.map((sh) => `${sh.focus}/${sh.act}`).join() === 'isolator/lock,filter/lift,filter/judge,filter/clean,belt/press,ammeter/read,casing/look', sc.shots.map((sh) => `${sh.focus}/${sh.act}`).join()); }
-  { const f = JSON.parse(JSON.stringify(byId('f_screen'))); const a = K.script(f, {}).shots.map((sh) => sh.focus + '/' + sh.act).join(); f.steps[1].text = 'Check the drive chain and the sprocket'; const b = K.script(f, {}).shots.map((sh) => sh.focus + '/' + sh.act).join(); f.steps.push({ id: 5, type: 'wait', minutes: 10, text: 'Let the channel settle' }); const c = K.script(f, {});
-    check('video', 'edit a step and its video changes with it; add a step and it has one', a !== b && /drive\/look/.test(b) && c.shots.length === 5 && c.shots[4].act === 'wait', `${a} → ${b}`); }
-  const shows = (h) => /class="us-vid-pic/.test(h) && /<svg class="wt-svg/.test(h);
-  check('video', 'a fix step carries one button, and no video until it is asked for', count(html.fixStep, /data-act="wt-toggle"/g) === 1 && /Watch how/.test(text(html.fixStep)) && !shows(html.fixStep) && !/wt-svg/.test(html.fixStep) && /aria-expanded="false"/.test(html.fixStep));
-  check('video', 'a task step carries none', !/us-vid|wt-toggle|wt-svg/.test(html.taskStep + html.taskReading + html.taskPhoto + html.taskWait + html.taskStart));
-  { const I = mount(PR.fixStep()); const before = JSON.stringify([g.V7.libraryReview('digitalpaani').length, g.V7.state('digitalpaani')]); const R = I.S.by.digitalpaani.ir.i1.run; const at0 = R.i; const step0 = text(I.html()).match(/Step \d+ of \d+/)[0]; const held = (h) => /data-act="next" disabled/.test(h); const held0 = held(I.html());
-    I.act('wt-toggle'); const h1 = I.html(); const on1 = I.watching(); I.act('wt-again'); const h2 = I.html(); const s = (I.vm().issues.find((x) => x.id === 'i1').causes.find((c) => c.id === I.S.by.digitalpaani.ir.i1.causeId).fix.steps)[R.i];
+/* ── v7/10: the video on a fix step: real footage, played from YouTube ── */
+{ const K = g.US_WATCH; const J = g.US_VIDEOS.jobs; const lib = g.CTL.S.lib; const fx = lib.flows.filter((f) => K.isFix(f, lib.causes)); const byId = (id) => lib.flows.find((f) => f.id === id);
+  const named = new Set(lib.causes.map((c) => c.fix).filter(Boolean)); const keys = Object.keys(J); const all = keys.reduce((a, k) => a.concat(J[k].v), []); const cov = K.coverage(lib);
+  const jobs = (f) => f.steps.map((q, i) => K.jobOf(f, i)).join();
+  check('video', 'only a flow a root cause names as its fix can carry videos: no task or diagnostic flow', fx.length > 200 && fx.every((f) => f.use === 'fix' || named.has(f.id)) && lib.flows.filter((f) => f.kind === 'diagnostic').every((f) => !K.isFix(f, lib.causes)) && lib.flows.some((f) => f.use === 'pm' && !named.has(f.id) && !K.isFix(f, lib.causes)), `${fx.length} fix flows`);
+  const badV = all.filter((v) => !/^[\w-]{11}$/.test(v.id) || !(v.s > 0) || !v.by || !['', 'en', 'hi', 'mr', 'ta'].includes(v.lang));
+  check('video', 'the list: every job has a video, and every video its id, its length, its channel and a language', keys.length > 40 && keys.every((k) => J[k].name && J[k].v.length > 0) && badV.length === 0 && new Set(all.map((v) => v.id)).size === all.length, `${keys.length} jobs, ${all.length} videos`);
+  check('video', 'every job of the list shows on at least one fix step', keys.every((k) => (cov.by[k] || []).length > 0), keys.filter((k) => !(cov.by[k] || []).length).join());
+  check('video', 'not every step has one: a step with no real footage of its job has no button', cov.stepsWith > 200 && cov.stepsWith < cov.steps && cov.fixesWith > 80 && cov.fixesWith < cov.fixes && K.jobOf(byId('f_blower_step_up'), 1) === '' && K.inline(byId('f_blower_step_up'), 1, U.speaker('en'), {}) === '', `${cov.stepsWith} of ${cov.steps} steps, ${cov.fixesWith} of ${cov.fixes} fixes`);
+  check('video', 'a step is matched by its own words, then by the fix it belongs to', jobs(byId('f_blower')) === 'loto,blower_filter,blower_filter,blower_filter,belt,blower_filter,loto' && jobs(byId('f_motor_pm')) === 'loto,,grease,megger,,', jobs(byId('f_blower')) + ' | ' + jobs(byId('f_motor_pm')));
+  check('video', 'a fix that is one job from start to finish shows that video on every step', new Set(jobs(byId('f_backwash')).split(',')).size === 1 && K.jobOf(byId('f_backwash'), 0) === 'backwash' && new Set(jobs(byId('f_tonner_change')).split(',')).size === 1);
+  check('video', 'advice to change the plant, and a word used in another sense, get none', K.jobOf(byId('f_fix_bs_overflow_5'), 2) === '' && K.jobOf(byId('f_fix_mb_bod_2'), 0) === '' && K.jobOf(byId('f_fix_ts_overflow_1'), 1) === '' && K.jobOf(byId('f_fix_ts_overflow_4'), 0) === '');
+  { const f = JSON.parse(JSON.stringify(byId('f_screen'))); const a = jobs(f); f.steps[1].text = 'Megger-test the motor'; const b = jobs(f); f.steps.push({ id: 9, type: 'instruction', text: 'Grease both bearings' });
+    check('video', 'edit a step and it is matched again; add a step and it is matched too', a !== b && b.split(',')[1] === 'megger' && K.jobOf(f, f.steps.length - 1) === 'grease', `${a} → ${b}`); }
+  const lg = (job, l) => (K.pick(job, l) || {}).lang;
+  check('video', 'the person gets their own language where one was found, else no speech, else Hindi for Marathi, else English', lg('pump_lift', 'hi') === 'hi' && lg('pump_lift', 'en') === 'en' && lg('pump_lift', 'mr') === 'hi' && lg('diffuser', 'mr') === 'mr' && lg('backwash', 'ta') === 'ta' && lg('loto', 'hi') === 'en' && lg('megger', 'en') === '' && keys.every((k) => ['en', 'hi', 'mr', 'ta'].every((l) => !!K.pick(k, l))));
+  const shows = (h) => /class="us-vid-pic/.test(h); const plays = (h) => /<iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}\?autoplay=1/.test(h);
+  check('video', 'a fix step carries one button: a picture from the video, its length and its spoken language', count(html.vidOff, /data-act="wt-toggle"/g) === 1 && /<img src="https:\/\/i\.ytimg\.com\/vi\/[\w-]{11}\/mqdefault\.jpg"/.test(html.vidOff) && /Watch how \d+:\d\d English/.test(text(html.vidOff)) && !shows(html.vidOff) && !/iframe/.test(html.vidOff) && /aria-expanded="false"/.test(html.vidOff));
+  check('video', 'a task step carries none', !/us-vid|wt-toggle|iframe/.test(html.taskStep + html.taskReading + html.taskPhoto + html.taskWait + html.taskStart));
+  { const I = U.mount(fake(), PR.vidOff(), { still: false }); const before = JSON.stringify([g.V7.libraryReview('digitalpaani').length, g.V7.state('digitalpaani')]); const R = I.S.by.digitalpaani.ir.i1.run; const at0 = R.i; const held = (h) => /data-act="next" disabled/.test(h); const h0 = I.html(); const step0 = text(h0).match(/Step \d+ of \d+/)[0];
+    I.act('wt-toggle'); const h1 = I.html(); const on1 = I.watching(); I.act('wt-toggle'); const h2 = I.html(); const off2 = I.watching(); I.act('wt-toggle'); const s = (I.vm().issues.find((x) => x.id === 'i1').causes.find((c) => c.id === I.S.by.digitalpaani.ir.i1.causeId).fix.steps)[R.i];
     if (s.photo === 'required') R.photo[s.id] = true; if (s.type === 'reading') R.val[s.id] = '1'; if (s.type === 'question') R.ans[s.id] = 'Yes'; if (s.type === 'wait') R.wait[s.id] = true;
-    I.draw(); const nextOk = held(h1) === held0 && !held(I.html()); I.act('next'); const h3 = I.html(); const moved = R.i === at0 + 1; I.act('wt-toggle'); const h4 = I.html(); I.act('next'); const h5 = I.html();
-    check('video', 'asked for, the video of that step shows under the button; the button then hides it', on1 && shows(h1) && /Hide the video/.test(text(h1)) && /aria-expanded="true"/.test(h1) && shows(h2) && !I.watching() && !shows(h4) && /Watch how/.test(text(h4)), step0);
-    check('video', 'it stays as the person left it from step to step: shown stays shown, hidden stays hidden', moved && shows(h3) && !shows(h5));
-    check('video', 'the step is done on the step: the video never holds Next back, and asks nothing', nextOk && !/Your turn|Quick check|Which comes first|Waiting for you|Tap it/.test(text(h1 + h3)) && count(h1, /data-act="wt-/g) === 2);
+    I.draw(); const nextOk = held(h1) === held(h0) && !held(I.html()); I.act('next'); const h3 = I.html(); const moved = R.i === at0 + 1;
+    check('video', 'tapped, the video plays under the step from YouTube; the button under it puts it away', on1 === `f_pump_lift:${at0}` && shows(h1) && plays(h1) && /Hide the video/.test(text(h1)) && /aria-expanded="true"/.test(h1) && off2 === '' && !shows(h2) && !/iframe/.test(h2) && /Watch how/.test(text(h2)), step0);
+    check('video', 'moving to another step puts it away', moved && !shows(h3) && !/iframe/.test(h3) && /Watch how/.test(text(h3)));
+    check('video', 'the step is done on the step: the video never holds Next back, and asks nothing', nextOk && count(h1, /data-act="wt-/g) === 1 && !/Your turn|Quick check|Which comes first|Tap it/.test(text(h1 + h3)));
     check('video', 'watching changes nothing at the plant', before === JSON.stringify([g.V7.libraryReview('digitalpaani').length, g.V7.state('digitalpaani')])); }
-  { const I = mount(PR.taskStep()); I.act('wt-toggle'); check('video', 'a task cannot ask for one', !I.watching() && !shows(I.html())); }
-  { const a = mount(PR.vidOn()).html(); const r = mount(PR.vidRead()).html(); const f1 = mount(PR.vidFirst()).html();
-    check('video', 'each step shows its own picture', shows(a) && shows(r) && shows(f1) && a.match(/<svg class="wt-svg[\s\S]*?<\/svg>/)[0] !== r.match(/<svg class="wt-svg[\s\S]*?<\/svg>/)[0] && /wt-pad/.test(f1));
-    check('video', 'a review frame is a still picture: the step shown done, without motion', [a, r, f1, html.vidHi].every((h) => /class="us-vid-pic wt-still"/.test(h))); }
-  { const h = {}; ['hi', 'mr', 'ta'].forEach((lg) => { const off = PR.vidOff(); off.lang = lg; const on = PR.vidOn(); on.lang = lg; h[lg] = said(mount(off).html()) + ' ' + said(mount(on).html()); });
-    check('video', 'its few words are in the four languages', g.US_WALK_WORDS.length === 4 && g.US_WALK_WORDS.every((w) => Array.isArray(W3[w]) && W3[w].length === 3 && W3[w].every(Boolean)) && ['hi', 'mr', 'ta'].every((lg) => !/Watch how|Hide the video|Play again|Video of this step/.test(h[lg])) && /देखें कैसे करें/.test(h.hi) && /व्हिडिओ लपवा/.test(h.mr) && /வீடியோவை மறை/.test(h.ta)); }
-  { const box = { innerHTML: '', addEventListener() {} }; const P = K.mount(box, byId('f_blower'), { still: true }); const h0 = box.innerHTML; P.go(5); const h5 = box.innerHTML; P.go(99); const last = P.at();
-    check('video', 'on a flow\'s page the videos are gone through a step at a time', /Step 1 of 7/.test(text(h0)) && /Stop the blower and lock out at the MCC/.test(text(h0)) && /data-wt="prev" disabled/.test(h0) && /Step 6 of 7/.test(text(h5)) && last === 6 && /data-wt="next" disabled/.test(box.innerHTML) && !/data-act=/.test(h0)); }
+  { const I = mount(PR.taskStep()); I.act('wt-toggle'); check('video', 'a task cannot ask for one', I.watching() === '' && !shows(I.html())); }
+  check('video', 'another step of the same fix shows another video', shows(html.vidOn) && shows(html.vidOther) && html.vidOn.match(/data-video="([\w-]+)"/)[1] !== html.vidOther.match(/data-video="([\w-]+)"/)[1]);
+  check('video', 'a review frame shows the picture, not a player, so a page of frames loads none', [html.vidOn, html.vidOther, html.vidHiOn].every((h) => shows(h) && !/iframe/.test(h) && /i\.ytimg\.com/.test(h)));
+  { const h = {}; ['hi', 'mr', 'ta'].forEach((l) => { const off = PR.vidOff(); off.lang = l; const on = PR.vidOn(); on.lang = l; h[l] = said(mount(off).html()) + ' ' + said(mount(on).html()); });
+    check('video', 'its few words are in the four languages, and the spoken language is written in its own script', g.US_WATCH_WORDS.length === 3 && g.US_WATCH_WORDS.every((w) => Array.isArray(W3[w]) && W3[w].length === 3 && W3[w].every(Boolean)) && ['hi', 'mr', 'ta'].every((l) => !/Watch how|Hide the video|Video of this step/.test(h[l])) && /देखें कैसे करें \d+:\d\d हिन्दी/.test(text(html.vidHi)) && /எப்படிச் செய்வது என்று பாருங்கள்/.test(h.ta), text(html.vidHi).match(/देखें[^A-Za-z]*/)[0].trim()); }
+  { const c = K.card(byId('f_blower')); const none = K.card(byId('f_blower_step_up'));
+    check('video', 'on a flow\'s page each step is listed with the videos it shows, or with none', count(c, /class="wt-row/g) === 7 && count(c, /class="wt-row is-none/g) === 0 && /href="https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}"/.test(c) && /Cleaning a blower&#39;s intake filter/.test(c) && count(none, /class="wt-row is-none/g) === 5 && !/data-act=/.test(c)); }
 }
 
 const failed = results.filter((x) => !x).length;

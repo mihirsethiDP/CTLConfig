@@ -1,6 +1,6 @@
 /* v7/9 · user/page.js — the review page around the phone: the live phone, what drives each screen, and every screen at a glance.
-   v7/10: a stop for the optional video on a fix step, and "Every fix step has one": any fix flow of the library, a step at
-   a time, with how each video was worked out from its step. */
+   v7/10: a stop for the video on a fix step, and "Which fix steps have a video": every job a real video was found for,
+   the videos themselves, and for any fix flow of the library the video each of its steps shows. */
 (function () {
   'use strict';
   const W = window; const U = W.USER; const $ = (s, r) => (r || document).querySelector(s);
@@ -21,7 +21,7 @@
       tasks: ['Tasks', [['Each line is a task the plant accepted from the library, with its kind and how often', 'Alerts & Tasks', P + '/library'], ['A task on a condition comes from an alert that raises a task', 'Alerts & Tasks', P + '/library'], ['The reminder when one runs late follows the equipment\'s criticality', 'Criticality timelines', P + '/library']]],
       task: ['A task and its flow', [['The steps are the flow linked to the task in the library', 'Flows', '/flows'], ['A step is an instruction, a reading to enter, a yes or no check or a wait, and may ask for a photo', 'Flows', '/flows'], ['The words in other languages are kept with the flow', 'Languages', '/languages']]],
       issues: ['Issues', [['An issue opens when an accepted alert fires: a reading past a limit, or several readings together', 'Alerts & Tasks', P + '/library'], ['Its severity is the limit that was crossed', 'Readings', P + '/readings'], ['A person can also report a known problem of the equipment\'s type', 'Library', '/library']]],
-      issue: ['An issue, its cause and its fix', [['What fired: the limits and the hold time set on the reading', 'Readings', P + '/readings'], ['Who is told and when: the severity timeline', 'Severity timelines', P + '/library'], ['The causes to pick from, and the fix flow each one opens', 'Flows', '/flows'], ['"Watch how" on a fix step: an optional video, drawn from that step of the flow for the type of equipment the issue is on', 'Flows', '/flows'], ['A fix step can point at a task of the library', 'Flows', '/flows']]],
+      issue: ['An issue, its cause and its fix', [['What fired: the limits and the hold time set on the reading', 'Readings', P + '/readings'], ['Who is told and when: the severity timeline', 'Severity timelines', P + '/library'], ['The causes to pick from, and the fix flow each one opens', 'Flows', '/flows'], ['"Watch how" on a fix step: real footage of the job, where one was found for the words of that step', 'Flows', '/flows'], ['A fix step can point at a task of the library', 'Flows', '/flows']]],
       report: ['Report a problem', [['The known problems listed for the equipment\'s type', 'Library', '/library']]],
       ask: ['The assistant', [['It reads what the console set up for this plant, and nothing else', 'Structure', P + '/structure'], ['Limits and readings', 'Readings', P + '/readings'], ['Tasks, their steps, causes and fixes', 'Flows', '/flows'], ['Who is told and when', 'Severity timelines', P + '/library']]],
       lang: ['Language', [['The four languages of the operator\'s text, each a draft until someone marks it read', 'Languages', '/languages']]],
@@ -58,8 +58,7 @@
       if (shown !== inst.S.plant) { shown = inst.S.plant; stEl.innerHTML = stateHtml(inst.vm()); }
     };
     const I = U.mount(liveEl, PR.today(), { onDraw: sync, onLang: syncLang, still: false });
-    let libPlayer = null;
-    function syncLang() { const sel = $('#us-lang'); if (sel) sel.value = U.globalLang(); followers.forEach((f) => { if (!f.S.lang) f.draw({ keep: true }); }); if (libPlayer) libPlayer.draw(); }
+    function syncLang() { const sel = $('#us-lang'); if (sel) sel.value = U.globalLang(); followers.forEach((f) => { if (!f.S.lang) f.draw({ keep: true }); }); }
     const sel = $('#us-lang'); sel.innerHTML = U.LANGS.map((l) => `<option value="${l.id}">${esc(l.own)}${l.own === l.name ? '' : ' · ' + esc(l.name)}</option>`).join(''); sel.value = U.globalLang();
     sel.addEventListener('change', () => { try { W.V7LANG.set(sel.value); } catch (e) { /* stays as it was */ } I.draw({ keep: true }); syncLang(); });
     /* who is signed in, and how many plants they are assigned to: kept while the reviewer jumps around */
@@ -91,8 +90,8 @@
         [fr('Issues, worst first', 'issues'), fr('Filter: one severity', 'issuesF'), fr('What fired, who was told', 'issueOpen'), fr('What did you find? The causes to pick from', 'issueCauses')]],
       ['s-fix', '5 · The fix flow', 'Picking a cause opens its fix flow: the same step-by-step screen as a task. A fix step can be a task of its own. The last step checks it worked, then the issue closes.', 'fixStep',
         [fr('First fix step', 'fixStep'), fr('A reading or a photo inside the fix', 'fixReading'), fr('A fix step that is a task of its own', 'fixLink'), fr('Check it worked', 'verify'), fr('Closed', 'closed')]],
-      ['s-walk', '6 · A video on a fix step, if wanted', 'A fix step carries one quiet button, Watch how. Nothing else about the step changes. Asked for, a short video of that step shows under the button: the equipment the issue is on, the part the step is about and what is done to it. It is only something to refer to. Nothing waits on it, nothing is asked, and the step is done on the step as before. It stays shown or hidden as the person left it. Tasks have none.', 'vidOn',
-        [fr('A fix step: one more button', 'vidOff'), fr('Asked for: the video shows under it', 'vidOn'), fr('A step that locks out', 'vidFirst'), fr('A step that takes a reading', 'vidRead'), fr('In Hindi', 'vidHi')]],
+      ['s-walk', '6 · A video on a fix step, if wanted', 'Where real footage of a step\'s job was found, the step carries one button: a picture from the video with a play mark, how long it is and the language it is spoken in. Tapped, the video plays under the step, from YouTube. It is only something to refer to. Nothing waits on it, nothing is asked, and the step is done on the step as before. Moving to another step puts it away. A step with no real video has no button.', 'vidOn',
+        [fr('A fix step: one more button', 'vidOff'), fr('Tapped: the video plays under it', 'vidOn'), fr('Another step, another video', 'vidOther'), fr('A Hindi speaker gets the Hindi video', 'vidHi'), fr('Playing, in Hindi', 'vidHiOn'), fr('Tamil: none found for this job yet', 'vidTa')]],
       ['s-lead', '7 · What the Lead sees', 'The same Overview, with what has slipped: tasks that are late and issues nobody has started. How it got there is one tap away. How late, and who is told next, follows the equipment\'s criticality for a task and the issue\'s severity for an issue.', 'lead',
         [fr('Most pressing for the Lead, and what is slipping', 'lead')]],
       ['s-plants', '8 · Several plants', 'A person assigned to one plant sees its name and nothing to choose. A person assigned to more than one sees the name as a button: it opens the list of their plants. A Senior Lead also sees what is open at each. Everything else on the phone is about the one plant chosen.', 'plants',
@@ -106,31 +105,28 @@
       return `<section class="pg-group" id="${id}"><header><h2>${esc(title)}</h2><p>${esc(lede)}</p><button type="button" class="pg-btn" data-jump="${jump}">Show it in the live phone ↑</button></header><div class="pg-frames">${fs.map((f, i) => `<figure class="pg-fr"><figcaption>${esc(f.cap)}</figcaption><div class="us-ph"><div class="us-app" data-g="${id}:${i}"></div></div></figure>`).join('')}</div></section>`; }).join('');
     G.forEach(([id, , , , frames]) => frames.filter((f) => PR[f.key]).forEach((f, i) => { const el = document.querySelector(`[data-g="${id}:${i}"]`); const s = PR[f.key](); if (f.lang) s.lang = f.lang; const inst = U.mount(el, s, { fixedLang: !!(f.lang || s.lang) }); followers.push(inst); }));
     document.querySelectorAll('[data-jump]').forEach((b) => { if (!PR[b.getAttribute('data-jump')]) b.hidden = true; });
-    /* every fix step has one: any fix flow of the library, a step at a time, with how each video was worked out */
-    const K = W.US_WALK; const libEl = $('#wt-lib'); const pick = $('#wt-pick');
-    if (K && libEl && pick) {
-      const lib = W.CTL.S.lib; const fx = lib.flows.filter((f) => K.isFix(f, lib.causes)); const nm = (f) => String(f.name).replace(/^Fix:\s*/i, '');
-      const groups = {}; fx.forEach((f) => { const g = (f.forTypes || [])[0] || 'Any equipment'; (groups[g] = groups[g] || []).push(f); });
-      pick.innerHTML = Object.keys(groups).sort().map((g) => `<optgroup label="${esc(g)}">${groups[g].map((f) => `<option value="${esc(f.id)}">${esc(nm(f).length > 86 ? nm(f).slice(0, 84) + '…' : nm(f))}</option>`).join('')}</optgroup>`).join('');
-      const ctx = { tag: '', unitOf: (k) => { try { return VM.unitOf(k) || ''; } catch (e) { return ''; } } };
-      const WHERE = { machine: 'Equipment on a skid', basin: 'A tank', screen: 'A screen in its channel', panel: 'The MCC', line: 'A pipe line', vessel: 'A vessel', bench: 'The bench' };
-      const DOES = { lock: 'Lock out', unlock: 'Take the lock off', lift: 'Lift it clear', lower: 'Put it back', judge: 'Look, then answer', clean: 'Clean or clear', do: 'Do it by hand', press: 'Press by hand', read: 'Take the reading', look: 'Check', dial: 'Turn it up or down', wait: 'Wait', start: 'Start', stop: 'Stop', turn: 'Open or close', reset: 'Reset once', photo: 'Photograph', dose: 'Dose', note: 'Write it down', sample: 'Take a sample', tell: 'Tell someone', swap: 'Replace or repair' };
-      const PART = { water: 'The tank', casing: 'The casing', vessel: 'The vessel', cabinet: 'The cabinet', tonner: 'The tonner', meters: 'Phase meters', feeders: 'Feeders', media: 'Media', pump2: 'Second pump', chem: 'Chemical tank', gas: 'Gas line', bottle: 'Ammonia bottle', dest: 'Receiving tank' };
-      const wanted = decodeURIComponent((location.hash.match(/watch=([^&]+)/) || [])[1] || '');
-      let cur = fx.find((f) => f.id === wanted) || fx.find((f) => f.id === 'f_blower') || fx[0];
-      const mark = (i) => { document.querySelectorAll('#wt-how tbody tr').forEach((tr, k) => tr.classList.toggle('is-on', k === i)); };
-      libPlayer = K.mount(libEl, cur, { L: () => U.speaker(U.globalLang()), ctx, onDraw: mark });
-      const show = (f) => { cur = f; pick.value = f.id; const sc = K.script(f, ctx); const lab = W.US_ART.LABEL;
-        $('#wt-about').textContent = `${plural(sc.n, 'step')}, so ${plural(sc.n, 'video')} · written for ${(f.forTypes || []).slice(0, 3).join(', ') || 'any equipment'}${(f.forTypes || []).length > 3 ? ' and more' : ''}.`;
-        $('#wt-open').href = `${CON}/flows/${encodeURIComponent(f.id)}`;
-        $('#wt-how').innerHTML = `<table><thead><tr><th>Step</th><th>Where</th><th>Part</th><th>Shown as</th></tr></thead><tbody>${sc.shots.map((sh, i) => `<tr data-i="${i}"><td><b>${i + 1}</b> ${esc(f.steps[i].text)}</td><td>${esc(WHERE[sh.set] || sh.set)}</td><td>${esc((lab[sh.set] || {})[sh.focus] || PART[sh.focus] || sh.focus)}${sh.own ? '' : ' <span class="pg-dim">(carried on)</span>'}</td><td>${esc(DOES[sh.act] || sh.act)}${sh.extra ? `, ${sh.extra === 'sign' ? 'the Lead signs' : 'the Lead is told'}` : ''}</td></tr>`).join('')}</tbody></table>`;
-        libPlayer.set(f, ctx); };
+    /* which fix steps have a video: the jobs and their videos, then any fix flow of the library, step by step */
+    const K = W.US_WATCH; const jobsEl = $('#wt-jobs'); const pick = $('#wt-pick');
+    if (K && jobsEl && pick) {
+      const lib = W.CTL.S.lib; const J = (W.US_VIDEOS || { jobs: {} }).jobs; const cov = K.coverage(lib); const fx = lib.flows.filter((f) => K.isFix(f, lib.causes)); const nm = (f) => String(f.name).replace(/^Fix:\s*/i, '');
+      const all = Object.keys(J).reduce((a, k) => a.concat(J[k].v), []); const n = (l) => all.filter((v) => v.lang === l).length;
+      $('#wt-sum').innerHTML = `<b>${cov.stepsWith} of ${cov.steps}</b> fix steps, in <b>${cov.fixesWith} of ${cov.fixes}</b> fixes, show a video. The rest have no button: most of them change a setting or a dose, and no real footage of that work was found. <b>${Object.keys(J).length}</b> kinds of job, <b>${all.length}</b> videos: ${n('hi')} spoken in Hindi, ${n('en')} in English, ${n('ta')} in Tamil, ${n('mr')} in Marathi, ${n('')} with no speech or none that could be told. Found on ${esc((W.US_VIDEOS || {}).found || '')}.`;
+      const keys = Object.keys(J).sort((a, b) => (cov.by[b] || []).length - (cov.by[a] || []).length || J[a].name.localeCompare(J[b].name));
+      jobsEl.innerHTML = `<table><thead><tr><th>Job</th><th>Videos</th><th>Shown on</th></tr></thead><tbody>${keys.map((k) => { const hits = cov.by[k] || []; const flows = new Set(hits.map((h) => h.flow)).size;
+        return `<tr><td><b>${esc(J[k].name)}</b></td><td><div class="wt-vs">${J[k].v.map((v) => `<div class="wt-v">${K.frame(v)}<span>${K.time(v.s)} · ${K.spoken(v)}</span><span class="wt-by">${esc(v.by)}</span></div>`).join('')}</div></td><td>${plural(hits.length, 'step')}<br><span class="pg-dim">in ${plural(flows, 'fix', 'fixes')}</span></td></tr>`; }).join('')}</tbody></table>`;
+      const count = (f) => f.steps.filter((q, i) => K.jobOf(f, i)).length; const withV = fx.filter((f) => count(f)); const none = fx.filter((f) => !count(f));
+      const opt = (f) => `<option value="${esc(f.id)}">${esc(nm(f).length > 80 ? nm(f).slice(0, 78) + '…' : nm(f))} · ${count(f)}/${f.steps.length}</option>`;
+      pick.innerHTML = `<optgroup label="With a video on at least one step · ${withV.length}">${withV.map(opt).join('')}</optgroup><optgroup label="No video · ${none.length}">${none.map(opt).join('')}</optgroup>`;
+      const wanted = () => decodeURIComponent((location.hash.match(/watch=([^&]+)/) || [])[1] || '');
+      let cur = fx.find((f) => f.id === wanted()) || fx.find((f) => f.id === 'f_blower') || withV[0] || fx[0];
+      const show = (f) => { cur = f; pick.value = f.id; const c = count(f);
+        $('#wt-about').textContent = `${plural(f.steps.length, 'step')}, ${c ? `${c} with a video` : 'none with a video'} · written for ${(f.forTypes || []).slice(0, 3).join(', ') || 'any equipment'}${(f.forTypes || []).length > 3 ? ' and more' : ''}.`;
+        $('#wt-open').href = `${CON}/flows/${encodeURIComponent(f.id)}`; $('#wt-how').innerHTML = K.card(f); };
       const step = (d) => { const i = fx.indexOf(cur); show(fx[(i + d + fx.length) % fx.length]); };
       pick.addEventListener('change', () => { const f = fx.find((x) => x.id === pick.value); if (f) show(f); });
       $('#wt-prev').addEventListener('click', () => step(-1)); $('#wt-next').addEventListener('click', () => step(1));
-      $('#wt-how').addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-i]'); if (tr) libPlayer.go(+tr.getAttribute('data-i')); });
-      show(cur); if (wanted) $('#s-lib').scrollIntoView({ block: 'start' });
-      W.addEventListener('hashchange', () => { const id = decodeURIComponent((location.hash.match(/watch=([^&]+)/) || [])[1] || ''); const f = fx.find((x) => x.id === id); if (f) { show(f); $('#s-lib').scrollIntoView({ block: 'start' }); } });
+      show(cur); if (wanted()) $('#s-lib').scrollIntoView({ block: 'start' });
+      W.addEventListener('hashchange', () => { const f = fx.find((x) => x.id === wanted()); if (f) { show(f); $('#s-lib').scrollIntoView({ block: 'start' }); } });
     }
     $('#us-loaded').textContent = `Read from ${W.US_LOAD ? W.US_LOAD.from : 'the console'}${W.US_LOAD && W.US_LOAD.missing.length ? `; ${W.US_LOAD.missing.length} file(s) did not load` : ''}.`;
     /* the set-up changed in the console (another tab): offer to draw again */
