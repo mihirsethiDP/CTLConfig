@@ -1,0 +1,100 @@
+/* v7/11 · v711.css — what this build adds, loaded last.
+   The Emergency mark, the User Center's notification table, the root causes tab of the Library, and visits (tasks done together). */
+
+/* ── the Emergency mark: a mark beside a Major chip, never a fourth severity colour ── */
+.sev-em { background: #fff; color: var(--bad-ink); box-shadow: inset 0 0 0 1.5px var(--bad); letter-spacing: .01em; }
+.sev + .sev-em { margin-left: 2px; }
+.o-em { margin: 14px 0 4px; padding: 12px 14px; border: 1px solid var(--line-2); border-left: 3px solid var(--bad); border-radius: 8px; background: var(--surface); }
+.o-em-l, .la-em, .dy-em { display: inline-flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.o-em-l input, .la-em input, .dy-em input, .uc-flag input { margin-top: 3px; width: 16px; height: 16px; flex: none; accent-color: var(--bad); }
+.o-em-l input:disabled + span { color: var(--ink-3); }
+.o-em .o-em-src { margin-left: 10px; }
+.o-em .o-hint { margin: 6px 0 0; }
+.la-em { margin: 10px 0 2px; font-size: 13.5px; line-height: 1.45; }
+.la-em input:disabled + span { color: var(--ink-3); }
+.dy-em { margin-left: 10px; font-size: 13px; }
+
+/* ── the User Center: who is told, by role and by severity ── */
+.pg-uc .uc-card .filters { margin-bottom: 14px; }
+.uc-lead { margin: 0 0 12px; color: var(--ink-2); }
+.uc-tbl { width: 100%; }
+.uc-tbl th, .uc-tbl td { vertical-align: top; }
+.uc-tbl thead th { white-space: normal; min-width: 150px; }
+.uc-tbl thead th:first-child { min-width: 120px; }
+.uc-h { display: block; font-weight: 600; }
+.uc-t { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-weight: 400; color: var(--ink-2); }
+.uc-t input { width: 76px; }
+.uc-tbl select { width: 100%; min-width: 128px; }
+.uc-tbl select.is-none { color: var(--ink-3); }
+.uc-tbl tbody th { font-weight: 600; white-space: nowrap; }
+.uc-flags { display: grid; gap: 6px; margin: 14px 0 4px; }
+.uc-flag { display: inline-flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.uc-flag input { accent-color: var(--accent); }
+.uc-sub { margin: 18px 0 8px; font-size: 13px; text-transform: none; color: var(--ink-2); }
+.uc-reads { margin: 0; display: grid; gap: 8px; }
+.uc-reads > div { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 12px; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); }
+.uc-reads dt { font-weight: 600; }
+.uc-reads dd { margin: 0; color: var(--ink-2); }
+.uc-foot { margin: 14px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .uc-reads > div { grid-template-columns: 1fr; gap: 2px; }
+  /* narrow: the head keeps only the three times, one to a line; each cell below is labelled by its moment */
+  .uc-tbl thead th { display: none; min-width: 0; }
+  .uc-tbl thead tr { padding: 0 0 10px; }
+  .uc-tbl thead th.uc-th-t { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; border: 0; background: none; }
+  .uc-tbl thead th.uc-th-t .uc-t { margin-top: 0; flex: none; }
+  .uc-tbl, .uc-tbl thead, .uc-tbl tbody, .uc-tbl tr, .uc-tbl td, .uc-tbl tbody th { display: block; width: 100%; }
+  .uc-tbl tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .uc-tbl tbody th { padding: 0 0 6px; }
+  .uc-tbl td { padding: 4px 0; display: grid; grid-template-columns: 1fr; gap: 2px; }
+  .uc-tbl td::before { content: attr(data-label); font-size: 12px; color: var(--ink-3); }
+}
+
+/* ── root causes, a tab of the Library ── */
+.rc-tools { align-items: center; }
+.rc-tools .btn-primary { margin-left: auto; }
+.rc-count { margin: 0 0 8px; color: var(--ink-2); }
+.rc-wrap { display: grid; gap: 8px; }
+.rc-fold > .rc-body { padding: 4px 16px 14px; }
+.rc-dia { margin: 6px 0 10px; }
+.rc-list { list-style: none; margin: 0; padding: 0; }
+.rc-row { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1.6fr) auto; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+.rc-row.rc-head { border-top: 0; padding: 4px 0 6px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.rc-n { all: unset; cursor: pointer; display: grid; gap: 2px; min-width: 0; }
+.rc-n b { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.rc-n:hover b, .rc-n:focus-visible b { color: var(--accent-strong); text-decoration: underline; }
+.rc-n:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.rc-part { font-size: 12.5px; color: var(--ink-3); }
+.rc-w, .rc-f { min-width: 0; overflow-wrap: anywhere; color: var(--ink-2); }
+.rc-a { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.rc-qv .rc-h { margin: 16px 0 6px; font-size: 12px; font-weight: 600; color: var(--ink-3); text-transform: none; }
+.rc-qv .rc-h:first-child { margin-top: 0; }
+.rc-types { display: flex; flex-wrap: wrap; gap: 6px; }
+.rc-type { padding: 2px 8px; border-radius: 6px; background: var(--surface-2); font-size: 13px; }
+.rc-from { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rc-from li { display: grid; gap: 2px; }
+.rc-path { font-size: 13px; color: var(--ink-2); }
+.rc-hand { margin: 6px 0 0; color: var(--ink-2); font-size: 13.5px; }
+.rc-fixn { margin: 0 0 6px; }
+.rc-steps { margin: 0 0 4px; }
+.rc-set { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rc-set-l { display: block; font-weight: 600; margin-bottom: 6px; }
+.rc-set-r { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rc-set-r select { flex: 1 1 220px; min-width: 0; }
+.rc-prev { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); }
+@media (max-width: 760px) {
+  .rc-row { grid-template-columns: 1fr; gap: 4px; }
+  .rc-row.rc-head { display: none; }
+  .rc-a { justify-content: flex-start; }
+  .rc-tools .btn-primary { margin-left: 0; }
+}
+
+/* ── visits: jobs that fall due together ── */
+.vs-list { display: grid; gap: 8px; }
+.vs-fold > .vs-body { padding: 0 16px 12px; }
+.vs-type .card-b { padding: 14px 16px; }
+.vs-type-l { margin: 0 0 8px; }
+.vs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vs-chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 3px 10px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-strong); font-size: 13px; }
+.vs-chip b { font-weight: 600; }
+.vs-chip.is-own { background: var(--surface-2); color: var(--ink-2); }
