@@ -140,7 +140,10 @@
     const hash = (s) => { let h = 7; for (let k = 0; k < s.length; k++) h = (h * 31 + s.charCodeAt(k)) >>> 0; return h; };
     const days = (ev) => (ev ? ({ hour: 1, day: 1, week: 7, month: 30, year: 365 }[ev.unit] || 30) * (+ev.n || 1) : 30);
     /* v7/11: jobs of one visit fall due together, so a task that is due today brings the other jobs of its visit with it */
-    const vkey = (t) => { const VS = W.V7VISITS; const d = VS && (t.basis || 'calendar') === 'calendar' ? VS.days(t.every) : null; return d == null ? null : `${t.plantLevel ? '@plant' : arr(t.eqIds).slice().sort().join('+')}|${d}`; };
+    /* 23 Dec: a visit is drawn around the process. A task whose equipment all sits in one process joins that process's visit */
+    out.visitUp = (t) => { if (t.plantLevel || !arr(t.eqIds).length) return null; const hs = t.eqIds.map((id) => out.homeOf(id)); return hs[0] && hs[0] !== '@loose' && hs.every((h) => h === hs[0]) ? hs[0] : null; };
+    out.visitKey = (t) => { const VS = W.V7VISITS; const d = VS && (t.basis || 'calendar') === 'calendar' ? VS.days(t.every) : null; if (d == null) return null; const up = out.visitUp(t); return `${t.plantLevel ? '@plant' : up ? 'up:' + up : arr(t.eqIds).slice().sort().join('+')}|${d}`; };
+    const vkey = out.visitKey;
     const picked = out.tasks.filter((t) => t !== demo && t !== late && hash(t.name + '|' + t.tags.join(',')) % Math.max(1, Math.round(days(t.every))) === 0).slice(0, 6);
     const rest = []; picked.forEach((t) => { const k = vkey(t); (k ? out.tasks.filter((x) => x !== demo && x !== late && vkey(x) === k) : [t]).forEach((x) => { if (!rest.includes(x)) rest.push(x); }); });
     const now = safe(() => v.now(), Date.now()); const hhmm = (ms) => { const d = new Date(ms + 330 * 60000); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
@@ -334,9 +337,11 @@
     const where = (L, t) => (t.plantLevel ? infoChip(L.T('The whole plant')) : t.tags.length > 2 ? `${tag(t.tags[0])}${infoChip(L.T('On {n} pieces of equipment', { n: t.tags.length }))}` : t.tags.map(tag).join(''));
     /* v7/11: jobs on the same equipment that come round on the same interval are one visit: one line that opens to its jobs.
        A task counted in run-hours or raised by a reading has no visit: it comes on its own */
-    const visitKey = (t) => { const VS = W.V7VISITS; const d = VS && (t.basis || 'calendar') === 'calendar' ? VS.days(t.every) : null; return d == null ? null : `${t.plantLevel ? '@plant' : arr(t.eqIds).slice().sort().join('+')}|${d}`; };
+    const visitKey = (t) => VM().visitKey(t);
+    /* where a visit is: the process when it is drawn around one, else the equipment its jobs are on */
+    const visitWhere = (L, g) => { const id = /^up:/.test(g.k) ? VM().visitUp(g.ts[0]) : null; const u = id ? VM().upOf(id) : null; if (!u) return where(L, g.ts[0]); const n = new Set([].concat(...g.ts.map((t) => arr(t.eqIds)))).size; return `${tag(u.tag)}${infoChip(L.N(u.typeName))}${n > 1 ? infoChip(L.T('On {n} pieces of equipment', { n })) : ''}`; };
     const visitRows = (L, xs, rowOf, keep) => { const gs = []; xs.forEach((t) => { const k = visitKey(t); let g = k ? gs.find((x) => x.k === k) : null; if (!g) gs.push(g = { k, ts: [] }); g.ts.push(t); });
-      return gs.map((g) => (g.ts.length < 2 ? rowOf(g.ts[0]) : `<details class="us-visit"${keep && S().visit === g.k ? ' open' : ''}><summary class="us-visit-s" data-act="visit" data-k="${esc(g.k)}"><span class="us-row-m"><span class="us-row-t">${L.T('One visit: {n} jobs', { n: g.ts.length })}</span><span class="us-row-s">${where(L, g.ts[0])}${infoChip(L.every(g.ts[0].every, g.ts[0].everyText))}</span></span><span class="us-row-r">${g.ts.some((t) => t.today && t.today.state === 'overdue') ? chip('us-c-late', L.T('Overdue')) : ''}${ICON.chev}</span></summary><div class="us-visit-b">${g.ts.map(rowOf).join('')}</div></details>`)).join(''); };
+      return gs.map((g) => (g.ts.length < 2 ? rowOf(g.ts[0]) : `<details class="us-visit"${keep && S().visit === g.k ? ' open' : ''}><summary class="us-visit-s" data-act="visit" data-k="${esc(g.k)}"><span class="us-row-m"><span class="us-row-t">${L.T('One visit: {n} jobs', { n: g.ts.length })}</span><span class="us-row-s">${visitWhere(L, g)}${infoChip(L.every(g.ts[0].every, g.ts[0].everyText))}</span></span><span class="us-row-r">${g.ts.some((t) => t.today && t.today.state === 'overdue') ? chip('us-c-late', L.T('Overdue')) : ''}${ICON.chev}</span></summary><div class="us-visit-b">${g.ts.map(rowOf).join('')}</div></details>`)).join(''); };
     const taskRow = (L, t) => row('task', { id: t.id }, `<span class="us-row-t">${L.N(t.name)}</span><span class="us-row-s">${kindChip(L, t.wt)}${where(L, t)}${critChip(L, t.tier)}</span>`, dueChip(L, t));
     function upRow(L, u, act) {
       const iss = openIssues().filter((x) => issueAt(x, u)); const due = todays().filter((t) => taskAt(t, u.ids)).length;

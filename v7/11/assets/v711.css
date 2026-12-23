@@ -98,3 +98,20 @@
 .vs-chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 3px 10px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-strong); font-size: 13px; }
 .vs-chip b { font-weight: 600; }
 .vs-chip.is-own { background: var(--surface-2); color: var(--ink-2); }
+
+/* 23 Dec: visits drawn around a unit process, and a type's tasks listed by visit */
+.vs-eq { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-3); }
+.vs-nm { font-weight: 400; color: var(--ink-2); }
+.vs-tfolds { display: grid; gap: 8px; }
+.vs-tfold { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.vs-tfold[open] { background: var(--surface); }
+.vs-tfold-s { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 11px 14px; cursor: pointer; list-style: none; }
+.vs-tfold-s::-webkit-details-marker { display: none; }
+.vs-tfold-s::before { content: ''; flex: none; width: 7px; height: 7px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: rotate(-45deg); transition: transform .12s; align-self: center; margin-right: 2px; }
+.vs-tfold[open] > .vs-tfold-s::before { transform: rotate(45deg); }
+.vs-tfold-s:hover { background: var(--surface-2); border-radius: 10px; }
+.vs-tfold-t { font-weight: 650; min-width: 128px; }
+.vs-tfold-d { color: var(--ink-2); font-size: 13.5px; }
+.vs-tfold-b { padding: 0 14px 6px; border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .vs-tfold-s::before { transition: none; } }
+

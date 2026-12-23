@@ -638,13 +638,34 @@
         act: H((x.every && x.every.n ? btn('Change how often', { act: 'obj:cadence', data: { mode: 'type', code: lt.code, schedule: x.name }, small: true, kind: 'ghost' }) : '') + addedMark(lt, 'task', x.name)),
       };
     });
+    const cols = [{ label: 'Task', key: 'task' }, { label: 'How often', key: 'every' }].concat(W.V7LIBFLOW ? [{ label: 'Flow', key: 'flow' }] : []).concat([{ label: '', key: 'act', cls: 'r' }]);
+    /* v7/11: a long list of tasks is shown the way it comes due at a plant: one line per visit, which opens to its tasks.
+       Tasks that share an interval are one visit; a task counted in run-hours, or more often than daily, stays on its own. */
+    const VS = W.V7VISITS; const f = VS && typeof VS.forType === 'function' ? safe(() => VS.forType(lt.code), null) : null;
+    /* only where it at least halves what is on screen: a type with eleven tasks on nine intervals reads better as it is */
+    const folded = !!f && rows.length >= 6 && f.parts.length + (f.alone ? 1 : 0) <= rows.length / 2;
+    let body = rows.length ? UI.table({ cols, rows }) : empty('The library has no tasks for this type. Add the work this equipment needs, and how often.', addBtn(lt, 'task', 'Add a task', true));
+    if (folded) {
+      const sched = arr(lt.schedules); const used = new Set(); const kindsOf = (ix) => { const k = {}; ix.forEach((i) => { const w = sched[i].workLabel || 'Task'; k[w] = (k[w] || 0) + 1; }); return Object.keys(k).map((w) => `${k[w]} ${w.toLowerCase()}`).join(' · '); };
+      const fold = (id, title, ix) => `<details class="vs-fold vs-tfold" data-vs="${esc(`type:${lt.code}:${id}`)}"${VS.isOpen && VS.isOpen(`type:${lt.code}:${id}`) ? ' open' : ''}><summary class="vs-tfold-s"><span class="vs-tfold-t">${esc(title)}</span><span class="vs-tfold-d">${plural(ix.length, 'task')}${ix.length > 1 ? ' on one visit' : ''}: ${esc(kindsOf(ix))}</span></summary><div class="vs-tfold-b">${UI.table({ cols, rows: ix.map((i) => rows[i]) })}</div></details>`;
+      const parts = f.parts.map((pt) => { const ix = []; pt.names.forEach((nm) => { const i = sched.findIndex((x, k) => x.name === nm && !used.has(k)); if (i >= 0) { used.add(i); ix.push(i); } }); return ix.length ? fold(pt.days, pt.label, ix) : ''; });
+      const rest = sched.map((x, i) => i).filter((i) => !used.has(i));
+      body = `<div class="vs-tfolds vs-tasks">${parts.join('')}${rest.length ? fold('own', 'On their own', rest) : ''}</div>`;
+    }
     let out = card({
-      title: plural(rows.length, 'task'), sub: 'They travel with the type to every plant. Routine checks become one task per type at a plant. The flow is the steps a person works through.',
-      body: rows.length ? UI.table({ cols: [{ label: 'Task', key: 'task' }, { label: 'How often', key: 'every' }].concat(W.V7LIBFLOW ? [{ label: 'Flow', key: 'flow' }] : []).concat([{ label: '', key: 'act', cls: 'r' }]), rows }) : empty('The library has no tasks for this type. Add the work this equipment needs, and how often.', addBtn(lt, 'task', 'Add a task', true)),
+      title: folded ? `${plural(rows.length, 'task')}, ${plural(f.visits, 'visit')}` : plural(rows.length, 'task'),
+      sub: 'They travel with the type to every plant. Routine checks become one task per type at a plant. The flow is the steps a person works through.'
+        + (folded ? ` Tasks that share an interval are done on one visit, so they are listed by visit: open one for its tasks.${lt.library === 'process' ? ' At a plant the jobs of the equipment that takes part in the process join the same visits.' : ''}` : ''),
+      body,
       actions: [addBtn(lt, 'task', 'Add a task')],
     });
     const gt = arr(lt.generalTasks);
-    if (gt.length) out += card({ title: 'General tasks from the workbook', sub: 'Fix steps link to these, and each plant runs them as tasks.', body: list(gt.map((t) => ({ title: t.name, sub: String(t.frequency || '').split('\n')[0] || '' }))) });
+    if (gt.length) {
+      /* v7/11: a long workbook list stays shut until someone wants it */
+      const gl = list(gt.map((t) => ({ title: t.name, sub: String(t.frequency || '').split('\n')[0] || '' }))); const gid = `type:${lt.code}:general`;
+      out += card({ title: 'General tasks from the workbook', sub: 'Fix steps link to these, and each plant runs them as tasks.',
+        body: gt.length > 6 && VS ? `<div class="vs-tfolds"><details class="vs-fold vs-tfold" data-vs="${esc(gid)}"${VS.isOpen && VS.isOpen(gid) ? ' open' : ''}><summary class="vs-tfold-s"><span class="vs-tfold-t">${plural(gt.length, 'general task')}</span><span class="vs-tfold-d">Open to read them</span></summary><div class="vs-tfold-b">${gl}</div></details></div>` : gl });
+    }
     return out;
   }
   /* v7: the catalogue's "to confirm" line, without the doubled prefix, with "from v1" in words, and marked once a version changed it */
