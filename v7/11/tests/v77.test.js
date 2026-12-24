@@ -590,6 +590,10 @@ V.reset(); {
   const s0 = CR.sentence(CR.lib('A')); const a = UC.setTask('A', 'senior', 'remind', 'call'); const s1 = CR.sentence(CR.lib('A')); const sB = CR.sentence(CR.lib('B'));
   check('told by visit', 'a change there is said wherever the timeline is read, reaches the visit, and can be taken back', a.ok && !UC.setTask('A', 'nobody', 'due', 'app').ok && !UC.setTask('Z', 'lead', 'due', 'app').ok && !UC.setTask('A', 'lead', 'now', 'app').ok && UC.taskChanged('A') && !UC.taskChanged('B') && /Lead told after/.test(s0) && s1 !== s0 && /Senior Lead is called/.test(s1) && /Lead told after/.test(sB) && UC.taskTold('A', 'remind').some((x) => x.role === 'senior' && x.how === 'call')
     && VS.of(V.tasks(k), k).filter((v) => v.days != null).every((v) => { const ch = VS.chase(k, v); return ch.steps[1].told.some((x) => x.role === 'senior') === (ch.tier === 'A'); }) && UC.resetTask('A').ok && !UC.taskChanged('A') && CR.sentence(CR.lib('A')) === s0);
+  /* a state saved by the build before this one has the jobs of a visit on dates of their own. Loading puts each visit on one date */
+  { const v0 = VS.of(V.tasks(k), k).find((v) => v.jobs.length > 2 && !v.open); v0.jobs.forEach((x, i) => { V.S.plants[k].tasks[x.id].due = v0.due + i * 5 * 3600000; }); V.touch();
+    const scattered = new Set(V.tasks(k).filter((x) => x.visit === v0.key).map((x) => x.due)).size; const saved = V.persist(); V.boot(); const v3 = visitNow(v0.key);
+    check('told by visit', 'a state saved before this build is put right on load: each visit comes back on one date, that of its earliest job', scattered === v0.jobs.length && saved !== false && oneDate(v3) && v3.due === v0.due && v3.left.length === v3.jobs.length && VS.of(V.tasks(k), k).filter((v) => v.jobs.length > 1).every(oneDate)); }
   check('told by visit', 'visits due on the same day come in one morning message unless that is switched off', UC.bundle() === true && UC.setBundle(false).ok && UC.bundle() === false && UC.setBundle(true).ok && UC.bundle() === true);
 }
 V.reset();

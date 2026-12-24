@@ -2241,7 +2241,14 @@ window.V7 = (function () {
     } catch (e) { return false; }
   }
   function reset() { seedStory(); touch(); persist(); return S; }
-  function boot() { if (!restoreAll()) reset(); return S; }
+  /* v7/11, 24 Dec: a state saved by an earlier build has the jobs of a visit on dates of their own. On load every live plant's visits
+     are put on one date each, the date of the earliest job, by the same rule that keeps them there (settleVisits) */
+  function settleSaved() {
+    let moved = false; const dues = (key) => JSON.stringify(Object.keys(PS(key).tasks || {}).sort().map((id) => PS(key).tasks[id].due));
+    Object.keys((S && S.plants) || {}).forEach((key) => { try { const P = PS(key); if (!P || P.state !== 'live' || !dOf(key)) return; const was = dues(key); ensureTaskStates(key); if (dues(key) !== was) moved = true; } catch (e) { /* that plant keeps its dates */ } });
+    if (moved) { touch(); persist(); }
+  }
+  function boot() { if (!restoreAll()) reset(); else settleSaved(); return S; }
 
   const api = {
     boot, reset, persist,
