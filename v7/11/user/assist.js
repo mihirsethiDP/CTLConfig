@@ -30,11 +30,14 @@
       if (lead && !fresh) s -= 40;
       out.push({ type: 'issue', id: x.id, score: s, fresh, left, band: x.band });
     });
+    /* 24 Dec: a visit is one thing to do and one thing a person is told about, so it is ranked once, however many jobs it holds */
+    const seen = {};
     arr(sit.tasks).forEach(({ t, fin }) => {
       if (fin || !t.today) return; const d = t.today; const c = vm.crit(t.tier);
       if (lead && d.state !== 'overdue') return;
+      const vk = vm.visitKey ? vm.visitKey(t) : null; if (vk && seen[vk]) { seen[vk].n++; return; }
       const s = d.state === 'overdue' ? 45 + (CRW[t.tier] || 0) + (d.lateH >= c.lead ? 10 : 0) : d.state === 'now' ? 30 + (CRW[t.tier] || 0) / 2 : 5;
-      out.push({ type: 'task', id: t.id, score: s, state: d.state, lateH: d.lateH || 0, leadAt: c.lead, at: d.at || '' });
+      const e = { type: 'task', id: t.id, score: s, state: d.state, lateH: d.lateH || 0, leadAt: c.lead, at: d.at || '', visit: vk, n: 1 }; if (vk) seen[vk] = e; out.push(e);
     });
     return out.sort((a, b) => b.score - a.score);
   }

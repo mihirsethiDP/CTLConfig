@@ -92,7 +92,7 @@ check('search', 'every typed word must match', q('feed blower').by.eq.length ===
   check('chips', 'Overview filters its processes by what needs attention and by stage', count(h0, /data-act="up"/g) >= D.ups.length && /Needs attention/.test(text(h0)) && /Showing \d+ of 23/.test(h1) && count(h2, /data-act="up" data-id="(?!@)/g) === first.ups.length, `${first.label}: ${first.ups.length}`);
   check('chips', 'a chip that would show nothing is not offered', D.stages.every((sg) => new RegExp(`data-g="stage" data-v="${sg.key}"`).test(h0)) && !/data-g="stage" data-v="utility"/.test(h0)); }
 { const I = mount(PR.tasks()); const h0 = I.html(); I.act('f', { l: 'tasks', g: 'when', v: 'overdue' }); const h1 = I.html();
-  check('chips', 'Tasks filter by when, kind of work and stage', /data-g="when"/.test(h0) && /data-g="kind"/.test(h0) && /data-g="stage"/.test(h0) && count(h1, /data-act="task"/g) === 1 && /Showing 1 of \d+/.test(text(h1))); }
+  check('chips', 'Tasks filter by when, kind of work and stage', /data-g="when"/.test(h0) && /data-g="kind"/.test(h0) && /data-g="stage"/.test(h0) && count(h1, /data-act="task"/g) === D.lateVisit.length && new RegExp('Showing ' + D.lateVisit.length + ' of \\d+').test(text(h1)) && /Overdue · 1\b/.test(text(h1))); }   /* 24 Dec: the late visit, whole */
 /* v7/11: three severities with the mark, who is told from the User Center, and visits */
 { const I = mount(PR.tasks()); const h = I.html(); const n = count(h, /class="us-visit"/g); const m = /data-act="visit" data-k="([^"]+)"/.exec(h);
   check('v7/11', 'jobs on one piece of equipment that come round together are one line that opens to its jobs', n >= 1 && !!m && /One visit: \d+ jobs/.test(text(h)) && (() => { I.act('visit', { k: m[1] }); const h2 = I.html(); return /class="us-visit" open/.test(h2) && count(h2.slice(h2.indexOf('class="us-visit" open')), /data-act="task"/g) >= 2; })());
@@ -203,6 +203,17 @@ check('walk', 'every review frame draws', Object.keys(html).every((k) => html[k]
   check('shared', 'the equipment\'s own page lists the processes it takes part in', new RegExp(`Takes part in · ${ups.length}`).test(he) && ups.every((u) => he.includes(u.tag)) && !/Part of the process/.test(he));
   const solo = D.eqs.find((e) => !e.isUp && D.upsOf(e.id).length === 1); const hs = solo ? text(mount(g.USER.state({ plant: 'digitalpaani', access: ['digitalpaani'], stack: [['home'], ['eq', solo.id]] })).html()) : '';
   check('shared', 'equipment in one process reads as before', !!solo && /Part of the process/.test(hs) && !/Takes part in/.test(hs)); }
+
+/* 24 Dec: a visit is what people are told about */
+{ const lv = D.lateVisit; const k = D.visitKey(lv[0]); const ld = mount(PR.lead()); const h = ld.html(); const t = text(h); const UC = g.V7UC;
+  check('told by visit', 'the late job brings its visit: every job of it is late together, and it counts once', lv.length >= 2 && lv.every((x) => x.today.state === 'overdue' && x.today.lateH === lv[0].today.lateH && D.visitKey(x) === k) && D.lines(lv) === 1 && D.lines(D.today) < D.today.length && D.today.every((x) => !D.visitKey(x) || D.tasks.filter((y) => D.visitKey(y) === D.visitKey(x)).every((y) => y.today && y.today.state === x.today.state)));
+  check('told by visit', 'for a Lead a late visit is one thing that has slipped, with one reminder for the whole visit', count(h, /data-act="remind"/g) === 1 && new RegExp('One visit: ' + lv.length + ' jobs').test(t) && /One message each time for the visit, not one for each job\./.test(t) && (() => { ld.act('remind', { id: 'v:' + k }); const h2 = ld.html(); return /Reminder sent/.test(text(h2)) && count(h2, /data-act="remind"[^>]*disabled/g) === 1; })());
+  check('told by visit', 'opening it goes to its jobs', (() => { ld.act('visit-go', { k }); const h3 = ld.html(); const at = h3.indexOf('class="us-visit" open'); return ld.route()[0] === 'tasks' && at >= 0 && count(h3.slice(at).split('</details>')[0], /data-act="task"/g) === lv.length; })());
+  const op = text(html.today); check('told by visit', 'the counts are visits: one overdue, however many jobs it holds', /\b1 Overdue/.test(op) && new RegExp('\\b' + D.lines(D.today) + ' Tasks today').test(op) && mount(PR.lead()).pressing().filter((x) => x.type === 'task').length === 1 && mount(PR.lead()).pressing().find((x) => x.type === 'task').n === lv.length);
+  const tier = D.visitTier(lv); const ok = UC.setTask(tier, 'senior', 'remind', 'call').ok; const h4 = text(mount(PR.lead()).html()); UC.resetTask(tier);
+  check('told by visit', 'who is reminded about a late visit follows the User Center', ok && /Senior Lead: Phone call/.test(h4) && !/Senior Lead: Phone call/.test(t) && !UC.taskChanged(tier));
+  const sh = PR.lead(); sh.lang = 'hi'; const hh = text(mount(sh).html()); check('told by visit', 'its words are in the four languages', /हर बार एक ही संदेश/.test(hh) && ['hi', 'mr', 'ta'].every((lg, i) => { const w = g.US_WORDS['One message each time for the visit, not one for each job.']; return Array.isArray(w) && !!w[i]; }));
+}
 
 const failed = results.filter((x) => !x).length;
 console.log(`user screens: ${results.length - failed}/${results.length} checks pass`);

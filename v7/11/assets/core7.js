@@ -1042,6 +1042,36 @@ window.V7 = (function () {
     });
   }
   const taskIdOfSchedule = (key, scId) => { const t = buildTasks(key).find((x) => x.scheduleIds.includes(scId)); return t ? t.id : null; };
+  /* v7/11, 24 Dec: a visit is what falls due, and so what a person is told about. Jobs in one place that come round on one calendar
+     interval share ONE due date: a person is told once for the visit, never once for each job in it.
+       the place: the unit process, when all of the job's equipment sits in one (the process itself, else the first process that lists
+       it, else where it was placed by hand) · otherwise the equipment · or the plant.
+     Work counted in run-hours or raised by a reading has no visit: it comes when its meter or its reading says so.
+     The visit's date is the date of its earliest job, so no job waits longer than its interval. A job that is done moves to the visit's
+     next date; when the last one is done the whole visit moves on together. */
+  const VISIT_UNIT = { hour: 1 / 24, day: 1, week: 7, month: 30, year: 365 };
+  function visitDays(every) { if (!every || !every.n || !VISIT_UNIT[every.unit]) return null; let d = Math.round(every.n * VISIT_UNIT[every.unit] * 100) / 100; if (d >= 360 && d <= 366) d = 365; return d >= 1 ? Math.round(d) : null; }
+  function visitHomes(key) {
+    return cached(`visitHomes:${key}`, () => { const st = structOf(key); const ups = st.ups || []; const h = {};
+      ups.forEach((u) => { h[u.id] = u.id; });
+      ups.forEach((u) => (u.members || []).forEach((m) => { if (m && m.eqId && !h[m.eqId]) h[m.eqId] = u.id; }));
+      const placed = (PS(key) && PS(key).placed) || {}; Object.keys(placed).forEach((id) => { if (!h[id] && ups.some((u) => u.id === placed[id])) h[id] = placed[id]; });
+      return h; });
+  }
+  function visitPlace(key, v) { const ids = (v && v.eqIds) || []; if (!v || v.plantLevel || !ids.length) return '@plant'; const h = visitHomes(key); const u = h[ids[0]]; return u && ids.every((id) => h[id] === u) ? `up:${u}` : ids.slice().sort().join('+'); }
+  function visitKey(key, v) { if (!v || v.kind === 'line' || (v.basis || 'calendar') !== 'calendar') return null; const d = visitDays(v.every); return d == null ? null : `${visitPlace(key, v)}|${d}`; }
+  /* every calendar job's visit, and every visit's jobs */
+  function visitMap(key) { return cached(`visitMap:${key}`, () => { const of = {}; const jobs = {}; buildTasks(key).forEach((v) => { const k = visitKey(key, v); if (!k) return; of[v.id] = k; (jobs[k] = jobs[k] || []).push(v); }); return { of, jobs }; }); }
+  const visitI = (js) => Math.min(...js.map((v) => v.intervalH)) * HOUR;
+  /* keep every visit on one date. Jobs still to do in this round sit on the visit's date; a job already done sits whole intervals after it */
+  function settleVisits(key) {
+    const P = PS(key); if (!P || P.state !== 'live') return; const VM = visitMap(key);
+    Object.keys(VM.jobs).forEach((vk) => { const js = VM.jobs[vk]; if (js.length < 2) return;
+      const sts = js.map((v) => P.tasks[v.id]).filter((st) => st && st.due != null); if (sts.length < 2) return;
+      const Iv = visitI(js); const D = Math.min(...sts.map((st) => st.due));
+      sts.forEach((st) => { const due = Math.round((D + Math.floor((st.due - D) / Iv + 1e-6) * Iv) / MIN) * MIN; if (Math.abs(due - st.due) < MIN) return; st.due = due; if (st.status === 'upcoming' && st.due <= now()) st.status = 'due'; });
+    });
+  }
   function taskStateOf(key, id) {
     const P = PS(key); const st = P.tasks[id];
     if (lineWorkOf(key).some((lw) => lw.id === id)) { const h = st ? st.history || [] : []; if (P.state !== 'live') return { due: null, lastDone: st ? st.lastDone : null, status: 'waiting', done: [], history: h }; return st && (st.status === 'due' || st.status === 'doing') ? st : { due: null, lastDone: st ? st.lastDone : null, status: 'armed', done: [], history: h, raisedAt: null }; }
@@ -1049,22 +1079,31 @@ window.V7 = (function () {
     return st || { due: null, lastDone: null, status: 'upcoming', done: [], history: [] };
   }
   function ensureTaskStates(key, mode) {
-    const P = PS(key); if (P.state !== 'live') return;
+    const P = PS(key); if (P.state !== 'live') return; const VM = visitMap(key); const fresh = {};
+    /* v7/11: the date a visit is on already, read from the jobs of it that have one */
+    const running = (vk, me) => { const ds = (VM.jobs[vk] || []).filter((x) => x.id !== me).map((x) => P.tasks[x.id]).filter((st) => st && st.due != null).map((st) => st.due); return ds.length ? Math.min(...ds) : null; };
     buildTasks(key).forEach((v) => {
       if (v.kind === 'line') { if (!P.tasks[v.id]) P.tasks[v.id] = { due: null, lastDone: null, status: 'armed', done: [], history: [], startedAt: null }; return; }
-      if (P.tasks[v.id] && P.tasks[v.id].due != null) return; const I = v.intervalH * HOUR; const prev = P.tasks[v.id] || {};
+      if (P.tasks[v.id] && P.tasks[v.id].due != null) return; const I = v.intervalH * HOUR; const prev = P.tasks[v.id] || {}; const vk = VM.of[v.id] || null;
       /* v7: run-hours work is not spread: it falls due when its hour meter gets there (from the reading at its last service, or at go live) */
       const mp = meterProfile(key, v.sc);
       if (mp) { const last = prev.lastDone != null ? prev.lastDone : null; const due = meterDue(key, v.sc, { lastDone: last }); P.tasks[v.id] = { due, lastDone: last, status: due <= now() ? 'due' : 'upcoming', done: [], history: prev.history || [], startedAt: null }; return; }
-      let due; if (prev.lastDone != null) due = Math.max(prev.lastDone + I, now()); else if (mode === 'seed') due = now() + (spreadFrac(v.id) - 0.15) * I; else due = now() + spreadFrac(v.id) * I;
-      due = Math.round(due / MIN) * MIN;
+      /* v7/11: the visit decides the date, not the job. Jobs made in this pass share the visit's spread; a job that joins a visit
+         already running takes that visit's next date */
+      let due; const on = vk && prev.lastDone == null && fresh[vk] == null ? running(vk, v.id) : null;
+      if (prev.lastDone != null) due = Math.max(prev.lastDone + I, now());
+      else if (vk && fresh[vk] != null) due = fresh[vk];
+      else if (on != null) { const Iv = visitI(VM.jobs[vk]); due = on; while (due <= now()) due += Iv; }
+      else if (mode === 'seed') due = now() + (spreadFrac(vk || v.id) - 0.15) * I; else due = now() + spreadFrac(vk || v.id) * I;
+      due = Math.round(due / MIN) * MIN; if (vk && prev.lastDone == null && fresh[vk] == null && on == null) fresh[vk] = due;
       P.tasks[v.id] = { due, lastDone: prev.lastDone != null ? prev.lastDone : (mode === 'seed' ? due - I : null), status: due <= now() ? 'due' : 'upcoming', done: [], history: prev.history || [], startedAt: null };
     });
+    settleVisits(key);
   }
   function taskView(key, v) {
     const st = taskStateOf(key, v.id); const f = v.flowId ? C.flow(v.flowId) || flowOf(v.flowId) : null;
     const { sc: sc0, ...vv } = v;   /* v7: the raw schedule stays inside core */
-    return { ...vv, meter: meterProfile(key, sc0) ? meterLeft(key, sc0, st) : null, runHours: sc0 && sc0.meter && (sc0.basis === 'meter' || sc0.basis === 'either') ? runHoursInfo(key, sc0.id) : null, due: st.due, lastDone: st.lastDone, status: st.status, statusLabel: LABELS.taskStatus[st.status], overdue: st.status !== 'waiting' && st.status !== 'armed' && st.due != null && now() > st.due + (v.kind === 'line' ? 24 : Math.max(2, v.intervalH * 0.2)) * HOUR, raisedAt: st.raisedAt || null, raisedBy: st.raisedBy || null, done: (st.done || []).slice(), steps: f ? f.steps.map((x) => ({ id: x.id, type: x.type, text: x.text, link: x.link || null, links: x.links || null })) : [], history: (st.history || []).slice(), startedAt: st.startedAt || null };
+    return { ...vv, visit: visitMap(key).of[v.id] || null, meter: meterProfile(key, sc0) ? meterLeft(key, sc0, st) : null, runHours: sc0 && sc0.meter && (sc0.basis === 'meter' || sc0.basis === 'either') ? runHoursInfo(key, sc0.id) : null, due: st.due, lastDone: st.lastDone, status: st.status, statusLabel: LABELS.taskStatus[st.status], overdue: st.status !== 'waiting' && st.status !== 'armed' && st.due != null && now() > st.due + (v.kind === 'line' ? 24 : Math.max(2, v.intervalH * 0.2)) * HOUR, raisedAt: st.raisedAt || null, raisedBy: st.raisedBy || null, done: (st.done || []).slice(), steps: f ? f.steps.map((x) => ({ id: x.id, type: x.type, text: x.text, link: x.link || null, links: x.links || null })) : [], history: (st.history || []).slice(), startedAt: st.startedAt || null };
   }
   /* v7/9: a task that exists at this plant only. The library is not changed, and no other plant is offered it.
      It is a task like any other: it starts at go live (at once at a live plant), and a work level never trims it. */
@@ -1105,11 +1144,14 @@ window.V7 = (function () {
     const v = task(key, id); if (!v) return { ok: false, error: 'No such task.' }; const P = PS(key); if (P.state !== 'live') return { ok: false, error: 'Tasks start when the plant goes live.' };
     const st = P.tasks[v.id] || (P.tasks[v.id] = { due: now(), lastDone: null, status: 'due', done: [], history: [] });
     if (v.kind === 'line') { if (st.status !== 'due' && st.status !== 'doing') return { ok: false, error: 'Nothing to do yet: the task is raised when the reading crosses its line.' }; (st.history = st.history || []).push({ due: st.due, done: now(), late: st.due != null && now() > st.due + 24 * HOUR, raisedBy: st.raisedBy || null }); Object.assign(st, { lastDone: now(), due: null, status: 'armed', done: [], startedAt: null, raisedAt: null, raisedBy: null }); touch(); persist(); return { ok: true, task: task(key, v.id) }; }
-    const I = v.intervalH * HOUR;
+    const mates = v.visit ? visitMap(key).jobs[v.visit] || [] : []; const multi = mates.length > 1;   /* v7/11: a job of a visit */
+    const I = multi ? visitI(mates) : v.intervalH * HOUR;
+    const round = multi ? Math.min(...mates.map((x) => P.tasks[x.id]).filter((s) => s && s.due != null).map((s) => s.due).concat(st.due != null ? [st.due] : [])) : null;
     (st.history = st.history || []).push({ due: st.due, done: now(), late: st.due != null && now() > st.due + Math.max(2, v.intervalH * 0.2) * HOUR });
-    let next = v.anchor === 'last' || st.due == null ? now() + I : st.due + I; while (next <= now()) next += I;
+    let next = (v.anchor === 'last' && !multi) || st.due == null ? now() + I : st.due + I; while (next <= now()) next += I;
     const md = meterDue(key, v.sc, { lastDone: now() }); if (md != null) next = md;   /* v7: run-hours work: from the meter reading now */
     Object.assign(st, { lastDone: now(), due: Math.round(next / MIN) * MIN, status: 'upcoming', done: [], startedAt: null, calDue: null });
+    if (multi) { const sts = mates.map((x) => P.tasks[x.id]).filter((s) => s && s.due != null); if (round != null && sts.every((s) => s.due > round)) { const mx = Math.max(...sts.map((s) => s.due)); sts.forEach((s) => { s.due = mx; }); } }
     touch(); persist(); return { ok: true, task: task(key, v.id) };
   }
   function setLastDone(key, id, date) {
@@ -1117,6 +1159,7 @@ window.V7 = (function () {
     const P = PS(key); if (v.kind === 'line') return { ok: false, error: 'Condition-based work has no last done date: it is raised by its reading.' };
     const st = P.tasks[v.id] || (P.tasks[v.id] = { due: null, lastDone: null, status: 'upcoming', done: [], history: [] }); st.lastDone = ms; st.calDue = null;
     if (P.state === 'live') { const md = meterDue(key, v.sc, { lastDone: ms }); st.due = md != null ? md : ms + v.intervalH * HOUR; st.status = st.status === 'doing' ? 'doing' : st.due <= now() ? 'due' : 'upcoming'; }
+    settleVisits(key);
     addActivity(now(), key, `${v.name}: last done set to ${fmtDay(ms)}`, 'config'); touch(); persist(); return { ok: true, task: task(key, v.id) };
   }
   function dueTasks(key, toT, out) {
@@ -1149,6 +1192,7 @@ window.V7 = (function () {
   function recountTask(key, scId, scOld) {
     const P = PS(key); if (!P || P.state !== 'live') return; const tid = taskIdOfSchedule(key, scId); const st = tid ? P.tasks[tid] : null; const v = tid ? buildTasks(key).find((x) => x.id === tid) : null;
     if (!st || !v) return; const r = dueAfterChange(key, v.sc, scOld, st, now()); st.due = r.due; if (r.calDue != null) st.calDue = r.calDue; if (st.status === 'upcoming' && st.due <= now()) st.status = 'due';
+    settleVisits(key);
   }
 
   /* ── issues: records and actions ───────────────────────────────────────────────────────────── */
@@ -1979,7 +2023,7 @@ window.V7 = (function () {
       d.equipment.filter((e) => e.type === dr.typeName).forEach((e) => syncEquipment(key, e.id));
       if (p.dueNow.length) p.dueNow.forEach((x) => { const st = PS(key).tasks[x.taskId]; if (st) { st.due = t; st.status = 'due'; } });
       /* v7: the due dates Where it lands showed are the ones set (one rule: dueAfterChange) */
-      (p.recount || []).forEach((x) => { const st = PS(key).tasks[x.taskId]; if (!st || st.status !== 'upcoming') return; st.due = x.due; if (x.calDue != null) st.calDue = x.calDue; if (st.due <= t) st.status = 'due'; });
+      (p.recount || []).forEach((x) => { const st = PS(key).tasks[x.taskId]; if (!st || st.status !== 'upcoming') return; st.due = x.due; if (x.calDue != null) st.calDue = x.calDue; if (st.due <= t) st.status = 'due'; }); touch(); settleVisits(key);   /* v7/11: a job whose interval changed joins the visit of its new interval */
       /* a plant whose only items were set from its Visualization is not reached: nothing there changes, so it gets no note */
       if (p.follows.length || p.changedHere.length || p.dueNow.length) {
         reachedKeys.push(key);
@@ -2078,6 +2122,10 @@ window.V7 = (function () {
     d.alerts.forEach((a) => { const s = sensorRaw(key, a.sensor); const st = a.status === 'draft' ? 'draft' : a.status === 'off' || (s && s.nextPhase) ? 'off' : 'on'; P.alerts[a.id] = { state: st, since: P.since, trialSince: null }; });
     importDifferences(key);
     touch(); ensureTaskStates(key, 'seed');
+    /* v7/11, 24 Dec: the story has one visit of several jobs that nobody has done since this morning, so the sample shows a late visit
+       being told as one thing: the busiest of the visits that come round most often, due five hours ago */
+    { const VM = visitMap(key); const iv = (k) => Number(k.slice(k.lastIndexOf('|') + 1)); const vk = Object.keys(VM.jobs).filter((k) => VM.jobs[k].length > 1).sort((x, y) => (iv(x) - iv(y)) || (VM.jobs[y].length - VM.jobs[x].length) || (x < y ? -1 : 1))[0];
+      if (vk) { const due = Math.round((now() - 5 * HOUR) / MIN) * MIN; VM.jobs[vk].forEach((v) => { const st = P.tasks[v.id]; if (st) { st.due = due; st.lastDone = due - v.intervalH * HOUR; st.status = 'due'; } }); } }
     addActivity(P.since, key, `Went live`, 'golive', null);
   }
   /* Live history: the engine runs over the last 30 days; people closed what it opened (short firings as false alarms). */
@@ -2207,7 +2255,7 @@ window.V7 = (function () {
     checklist, noLimitsYet, eachOf, goLivePreview, goLive, returnToCommissioning,
     issues, issue, tasks, task, report, answer, chooseCause, diagStep, startFix, fixStep, verify, close, startTask, doTaskStep, doneTask, setLastDone,
     flowOf, diagFor, causeOf, fixFlowFor, linkedTask, taskForGeneral, issueTypes, issueTerms, reportSensorFault, causesFor,
-    ownTasks, saveOwnTask, removeOwnTask,
+    ownTasks, saveOwnTask, removeOwnTask, visitKey, visitPlace, visitDays, settleVisits,
     taskGroups, tasksPerDay, workLevel, setWorkLevel, coverage, lineWork, setLineWork, setAlertFlow, structure: (key) => structOf(key), setSensorFacts, followShare, addUnitProcess, setUnitProcess, removeUnitProcess, placeEquipment, saveControlGroup, removeControlGroup, unitProcess: upOf, controlGroupOf: cgOfEq,
     libTypes, libType, libVersion, libDraft, editLib, discardDraft, whereItLands, publish,
     activity, log,

@@ -115,3 +115,24 @@
 .vs-tfold-b { padding: 0 14px 6px; border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .vs-tfold-s::before { transition: none; } }
 
+
+/* 24 Dec: tasks are told by visit */
+.uc-kind { margin: 0 0 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.pg-uc .uc-card .uc-kind .filters { margin-bottom: 0; }
+.uc-rule { margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; background: var(--accent-tint); color: var(--ink); }
+.uc-t2 { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-weight: 400; color: var(--ink-2); }
+.uc-t2 .uc-t { margin-top: 0; }
+.uc-load-t { width: 100%; }
+.uc-load-t td, .uc-load-t th { white-space: normal; text-align: left; }
+.uc-load-t td { font-variant-numeric: tabular-nums; }
+.vs-told { display: block; margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.vs-saved { color: var(--ink-3); }
+@media (max-width: 760px) {
+  .uc-tbl thead th.uc-th-t { flex-wrap: wrap; }
+  .uc-t2 { margin-top: 0; }
+  .uc-load-t thead { display: none; }
+  .uc-load-t, .uc-load-t tbody, .uc-load-t tr, .uc-load-t td, .uc-load-t tbody th { display: block; width: 100%; }
+  .uc-load-t tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .uc-load-t td { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  .uc-load-t td::before { content: attr(data-label); color: var(--ink-3); font-size: 12.5px; }
+}

@@ -56,6 +56,9 @@ check('go live', 'a noisy alert has to be acknowledged', pv.noisy.length >= 1 &&
 const gl = V.goLive('vedanta', { reason: 'Gate through, reviewed with the plant team', ackNoisy: true, who: 'Global Admin' }); const pl = V.plant('vedanta'); const a0 = V.activity({ plant: 'vedanta', kind: 'golive', limit: 1 })[0];
 check('go live', 'who, when and why are kept on the plant and in Activity', gl.ok && pl.state === 'live' && pl.wentLive && pl.wentLive.who === 'Global Admin' && /reviewed with the plant team/.test(pl.wentLive.reason) && a0.who === 'Global Admin' && /Why: Gate through/.test(a0.text) && /Seen as noisy/.test(a0.text));
 check('go live', 'the shadow run closes in the same entry', /Shadow run closed/.test(a0.text) && !SH.open('vedanta'));
+/* 24 Dec: at go live each visit starts on one date, so it is told as one thing from the first day */
+{ const VS = g.V7VISITS; const tv = V.tasks('vedanta'); const vv = VS.of(tv, 'vedanta').filter((v) => v.jobs.length > 1);
+  check('go live', 'each visit of several jobs starts on one date, and the visits are spread over their interval', vv.length >= 10 && vv.every((v) => new Set(v.jobs.map((t) => t.due)).size === 1 && v.jobs.every((t) => t.visit === v.key)) && tv.filter((t) => t.visit).every((t) => t.due != null && t.due > V.now()) && new Set(vv.map((v) => v.due)).size >= vv.length - 2); }
 
 /* an alert with under a day of trial stays On trial */
 V.reset(); V.autoSetup('vedanta'); SH.rows('vedanta').filter((x) => x.blocks).forEach((x) => SH.setReason('vedanta', x.id, 'limit', 'x')); V.advance(9 * DAY); SH.rows('vedanta').filter((x) => x.blocks).forEach((x) => SH.setReason('vedanta', x.id, 'limit', 'x'));
@@ -560,6 +563,34 @@ V.reset(); {
     check('visits', 'a process with its equipment comes as far fewer visits', !!s.most && s.most.process && s.most.tasks >= 25 && s.most.visits <= Math.ceil(s.most.tasks / 3) && VS.others(one).length >= 1 && inEq > 1 && s.inProcesses.tasks > s.inProcesses.visits * 2, JSON.stringify(s.most) + ' ' + JSON.stringify(s.inProcesses)); }
   const f = VS.forType('mbbr');
   check('visits', 'a library type says how its tasks come due', f.tasks >= 20 && f.visits <= 6 && f.parts.some((p) => p.label === 'Monthly' && p.n >= 8) && f.parts.reduce((n, p) => n + p.n, 0) + f.alone === f.tasks);
+}
+/* 24 Dec: a visit is what falls due, and what people are told about */
+V.reset(); {
+  const VS = g.V7VISITS; const UC = g.V7UC; const CR = g.V7CRIT; const k = 'bawal'; const ts = V.tasks(k); const vs = VS.of(ts, k); const multi = vs.filter((v) => v.jobs.length > 1);
+  const oneDate = (v) => new Set(v.jobs.map((t) => t.due)).size === 1; const visitNow = (key) => VS.of(V.tasks(k), k).find((v) => v.key === key);
+  check('told by visit', 'at a live plant the jobs of a visit fall due on one date, and each job names its visit', multi.length >= 10 && multi.every((v) => oneDate(v) && v.jobs.every((t) => t.visit === v.key)) && ts.some((t) => t.visit == null) && ts.filter((t) => t.kind === 'line' || t.runHours).every((t) => t.visit == null) && vs.reduce((n, v) => n + v.jobs.length, 0) === ts.length);
+  const late = multi.find((v) => v.open); const c = late ? VS.chase(k, late) : null;
+  check('told by visit', 'the story has a late visit of several jobs: it is reminded as one thing, where job by job would send one for each job left', !!late && late.jobs.length >= 3 && late.left.length === late.jobs.length && c.reminders >= 1 && c.sent >= 2 && c.sentByJob === c.sent * late.left.length && c.steps.map((x) => x.id).join() === 'due,remind,lead,senior' && c.steps[0].past && c.steps[1].past && c.tier === VS.tierOf(k, late) && c.times.remind === CR.plant(k, c.tier).remind);
+  const l = VS.load(k);
+  check('told by visit', 'over a month there are far fewer due dates by visit than job by job', l.tasks === ts.length && l.visits === vs.length && l.visitsMonth > 0 && l.visitsMonth < l.jobsMonth * 0.6 && VS.load('manesar').visitsMonth <= VS.load('manesar').jobsMonth);
+  const d0 = late.due; const r1 = V.doneTask(k, late.jobs[0].id); const v1 = visitNow(late.key); const c1 = VS.chase(k, v1);
+  check('told by visit', 'a job that is done leaves the visit on its date, with one job fewer to do', r1.ok && v1.due === d0 && v1.open && v1.left.length === late.jobs.length - 1 && v1.doneN === 1 && c1.sent === c.sent && c1.sentByJob === c1.sent * v1.left.length);
+  v1.left.forEach((t) => V.doneTask(k, t.id)); const v2 = visitNow(late.key);
+  check('told by visit', 'when the last job is done the whole visit moves on together, and nothing is left to tell', oneDate(v2) && v2.due > d0 && !v2.open && v2.left.length === v2.jobs.length && v2.doneN === 0 && VS.chase(k, v2).sent === 0 && VS.chase(k, v2).reminders === 0);
+  /* a job that joins a visit already running takes the visit's date */
+  const wk = multi.find((v) => v.up && !v.open && v.days === 7 && v.key !== late.key) || multi.find((v) => v.up && !v.open && v.key !== late.key); const n0 = wk.jobs.length;
+  const add = V.saveOwnTask(k, { name: 'Check the guard rail', workType: 'routine', every: { n: wk.days === 7 ? 1 : wk.days, unit: wk.days === 7 ? 'week' : 'day' }, eqId: wk.up.id, why: 'Asked for at the audit' }); const w1 = visitNow(wk.key); const mine = add.ok ? V.tasks(k).find((t) => t.id === add.id) : null;
+  check('told by visit', 'a task added in a place that already has a visit on that interval joins it, on the visit\'s date', add.ok && !!mine && mine.visit === wk.key && w1.jobs.length === n0 + 1 && oneDate(w1) && w1.due === wk.due);
+  /* a last-done date on one job: the visit comes on the date of its earliest job, and stays one date */
+  const job = w1.jobs[0]; const I = job.intervalH * 3600000; const sd = V.setLastDone(k, job.id, new Date(V.now() - 0.9 * I)); const w2 = visitNow(wk.key);
+  check('told by visit', 'the visit comes on the date of its earliest job, so no job waits longer than its interval', sd.ok && oneDate(w2) && w2.due <= w1.due && w2.left.length === w2.jobs.length);
+  /* who is told, by role and by criticality */
+  const w = UC.taskWho('A');
+  check('told by visit', 'who is told about a visit is set by role in the User Center, once for each criticality', UC.TIERS.join() === 'A,B,C' && UC.TSTEPS.join() === 'due,remind,lead,senior' && UC.taskTold('A', 'due').map((x) => x.role + ':' + x.how).join() === 'operator:app' && UC.taskTold('B', 'lead').map((x) => x.role).join() === 'lead' && UC.taskTold('C', 'senior').map((x) => x.role).join() === 'senior' && /Operator is told on WhatsApp/.test(w.remind) && /^The Operator sees it in the app$/.test(w.due) && !UC.taskChanged('A'));
+  const s0 = CR.sentence(CR.lib('A')); const a = UC.setTask('A', 'senior', 'remind', 'call'); const s1 = CR.sentence(CR.lib('A')); const sB = CR.sentence(CR.lib('B'));
+  check('told by visit', 'a change there is said wherever the timeline is read, reaches the visit, and can be taken back', a.ok && !UC.setTask('A', 'nobody', 'due', 'app').ok && !UC.setTask('Z', 'lead', 'due', 'app').ok && !UC.setTask('A', 'lead', 'now', 'app').ok && UC.taskChanged('A') && !UC.taskChanged('B') && /Lead told after/.test(s0) && s1 !== s0 && /Senior Lead is called/.test(s1) && /Lead told after/.test(sB) && UC.taskTold('A', 'remind').some((x) => x.role === 'senior' && x.how === 'call')
+    && VS.of(V.tasks(k), k).filter((v) => v.days != null).every((v) => { const ch = VS.chase(k, v); return ch.steps[1].told.some((x) => x.role === 'senior') === (ch.tier === 'A'); }) && UC.resetTask('A').ok && !UC.taskChanged('A') && CR.sentence(CR.lib('A')) === s0);
+  check('told by visit', 'visits due on the same day come in one morning message unless that is switched off', UC.bundle() === true && UC.setBundle(false).ok && UC.bundle() === false && UC.setBundle(true).ok && UC.bundle() === true);
 }
 V.reset();
 

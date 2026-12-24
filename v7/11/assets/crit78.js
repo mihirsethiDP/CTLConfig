@@ -17,7 +17,9 @@
      role(key, eqId) → { role, own, why }      setRole(key, eqId, role | null)
      derived(key, eqId) → { tier, from: 'hand' | 'worked' | 'type', typeTier, up, upTier, role, why }
      sentence(vals) · trail(key, { eqId, band, name, what })
-   This prototype stores and shows the timelines; the reminders it plays back still use the earlier fixed rule. */
+   This prototype stores and shows the timelines; the reminders it plays back still use the earlier fixed rule.
+   v7/11, 24 Dec: what is due, reminded and passed up is the VISIT, not each job in it (core7.js, visits711.js). Who is told at each
+   step is set by role in the User Center (uc711.js); the four times stay here. */
 (function () {
   'use strict';
   const W = window; const V = () => W.V7;
@@ -30,8 +32,8 @@
   function libStore() { const L = V().S.lib; if (!L.critTimes || typeof L.critTimes !== 'object') L.critTimes = {}; return L.critTimes; }
   function plantRec(key) { return V().S.plants[key] || null; }
   function plantStore(key) { const P = plantRec(key); if (!P) return {}; if (!P.critTimes || typeof P.critTimes !== 'object') P.critTimes = {}; return P.critTimes; }
-  const lib = (tier) => ({ ...DEF[tier], ...(libStore()[tier] || {}) });
-  function plant(key, tier) { const o = plantStore(key)[tier]; return o ? { ...o, own: true } : { ...lib(tier), own: false }; }
+  const lib = (tier) => ({ ...DEF[tier], ...(libStore()[tier] || {}), tier });
+  function plant(key, tier) { const o = plantStore(key)[tier]; return o ? { ...o, own: true, tier } : { ...lib(tier), own: false }; }
   function clean(x) {
     const out = {};
     for (const [k, label] of FIELDS) { const v = Number(x && x[k]); if (!(x && x[k] !== '' && x[k] != null) || !Number.isFinite(v) || v <= 0) return { error: `${label}: give a number of hours above 0.` }; if (v > 24 * 60) return { error: `${label}: 60 days is the most.` }; out[k] = Math.round(v * 100) / 100; }
@@ -39,12 +41,15 @@
     if (out.senior < out.lead) return { error: 'The Senior Lead is told after the Lead, not before.' };
     return out;
   }
-  const sentence = (t) => `Reminder ${fmt(t.remind)} after it is due, then every ${+t.repeat === 24 ? 'day' : +t.repeat === 1 ? 'hour' : fmt(t.repeat)}. Lead told after ${fmt(t.lead)}, Senior Lead after ${fmt(t.senior)}.`;
+  /* v7/11: who is told at each step is set in the User Center, by role. With the starting set it reads as it always has */
+  const sentence = (t) => { const rep = +t.repeat === 24 ? 'day' : +t.repeat === 1 ? 'hour' : fmt(t.repeat); const UC = W.V7UC; const tier = t && t.tier;
+    if (UC && UC.taskChanged && TIERS.includes(tier) && UC.taskChanged(tier)) return `Reminder ${fmt(t.remind)} after it is due, then every ${rep}: ${UC.taskClause(tier, 'remind')}. After ${fmt(t.lead)}: ${UC.taskClause(tier, 'lead')}. After ${fmt(t.senior)}: ${UC.taskClause(tier, 'senior')}.`;
+    return `Reminder ${fmt(t.remind)} after it is due, then every ${rep}. Lead told after ${fmt(t.lead)}, Senior Lead after ${fmt(t.senior)}.`; };
   const same = (a, b) => FIELDS.every(([k]) => +a[k] === +b[k]);
   function setLib(tier, x) {
     if (!TIERS.includes(tier)) return { ok: false, error: 'No such criticality.' }; const k = clean(x); if (k.error) return { ok: false, error: k.error };
     if (same(k, DEF[tier])) delete libStore()[tier]; else libStore()[tier] = k;
-    V().log(null, `Criticality timeline, ${LABEL[tier]}: ${sentence(k)} Every plant that follows the library has it now`, 'library'); if (V().persist) V().persist(); return { ok: true };
+    V().log(null, `Criticality timeline, ${LABEL[tier]}: ${sentence({ ...k, tier })} Every plant that follows the library has it now`, 'library'); if (V().persist) V().persist(); return { ok: true };
   }
   const CT = (tier) => ({ kind: 'crittime', tier });
   function setPlant(key, tier, x, why) {
@@ -138,12 +143,12 @@
   let OPEN = false; let OPEN2 = false; const short = (get) => TIERS.map((t) => `${LABEL[t]} after ${fmt(get(t).remind)}`).join(' · ');
   const fold = (title, line, inner) => `<details class="card p7-fold ct-card" id="ct-card"${OPEN ? ' open' : ''}><summary class="p7-fold-s"><span class="p7-fold-m"><span class="p7-fold-t">${esc(title)}</span><span class="p7-fold-d">${esc(line)}</span></span></summary><div class="ct-body">${inner}</div></details>`;
   function libCard() {
-    return fold('Criticality timelines', `A late task or check is first reminded: ${short(lib)}. Open to see who is told next, and to change it.`, `<p class="ct-lead">When a task or a check is due and nobody has done it: when it is reminded, and who is told next. Set once for each criticality. Every plant follows it unless it keeps its own.</p><ul class="ct-rows">${rowsHtml(null)}</ul>`);
+    return fold('Criticality timelines', `A late task or check is first reminded: ${short(lib)}. Open to see who is told next, and to change it.`, `<p class="ct-lead">When a task or a check is due and nobody has done it: when it is reminded, and who is told next. Set once for each criticality. Every plant follows it unless it keeps its own. A task is reminded by visit: once for all the jobs that fall due together, on the timeline of the most critical equipment with a job left. <a href="#/users?task=A">Who is told at each step</a> is set in the User Center.</p><ul class="ct-rows">${rowsHtml(null)}</ul>`);
   }
   function plantCard(key) {
     const us = ups(key); const own = TIERS.filter((t) => plant(key, t).own).length; const conf = toConfirm(key);
     const upRows = us.map((u) => { const t = upTier(key, u.id); return `<li><span class="ct-ut"><b>${esc(u.tag)}</b> ${esc(u.name)}</span><button type="button" class="ct-chipb" data-act="ct:up-open" data-plant="${esc(key)}" data-up="${esc(u.id)}" title="Click to change it">${lv(t.tier)}</button>${t.own ? chip('Changed here', { tone: 'warn' }) : ''}</li>`; }).join('');
-    return fold('Criticality timelines', `A late task or check is first reminded: ${short((t) => plant(key, t))}. ${own ? `${own} changed for this plant` : 'As the library'}. Open to change it, or the criticality of a unit process.`, `<p class="ct-lead">When a task or a check is due and nobody has done it: when it is reminded, and who is told next. Inherited from the library, one per criticality. This plant may keep its own. The count is equipment by its worked-out criticality.</p><ul class="ct-rows">${rowsHtml(key)}</ul>${us.length ? `<details class="ct-ups"${OPEN2 ? ' open' : ''}><summary>Criticality of the ${us.length} unit ${us.length === 1 ? 'process' : 'processes'}</summary><p class="ct-upn">Set the criticality of a unit process here. The criticality of each piece of equipment in it is worked out from this and from the equipment's role in the step.</p><ul class="ct-upl">${upRows}</ul></details>` : ''}${conf.length ? `<details class="ct-ups ct-conf"${OPEN2 ? ' open' : ''}><summary>${conf.length} ${conf.length === 1 ? 'piece' : 'pieces'} of equipment in a set with no confirmed role</summary><p class="ct-upn">Each is rated as if the step stops without it. Confirm it once at onboarding: say whether the step keeps running without it.</p><ul class="ct-upl">${conf.map((e) => `<li><span class="ct-ut"><b>${esc(e.tag)}</b> ${esc(e.name)} <span class="ct-n">${esc(e.group)}</span></span>${btn('Confirm', { act: 'ct:why', data: { plant: key, eq: e.id }, small: true })}</li>`).join('')}</ul></details>` : ''}`);
+    return fold('Criticality timelines', `A late task or check is first reminded: ${short((t) => plant(key, t))}. ${own ? `${own} changed for this plant` : 'As the library'}. Open to change it, or the criticality of a unit process.`, `<p class="ct-lead">When a task or a check is due and nobody has done it: when it is reminded, and who is told next. Inherited from the library, one per criticality. This plant may keep its own. The count is equipment by its worked-out criticality. A task is reminded by visit: once for all the jobs that fall due together, on the timeline of the most critical equipment with a job left. <a href="#/users?task=A">Who is told at each step</a> is set in the User Center.</p><ul class="ct-rows">${rowsHtml(key)}</ul>${us.length ? `<details class="ct-ups"${OPEN2 ? ' open' : ''}><summary>Criticality of the ${us.length} unit ${us.length === 1 ? 'process' : 'processes'}</summary><p class="ct-upn">Set the criticality of a unit process here. The criticality of each piece of equipment in it is worked out from this and from the equipment's role in the step.</p><ul class="ct-upl">${upRows}</ul></details>` : ''}${conf.length ? `<details class="ct-ups ct-conf"${OPEN2 ? ' open' : ''}><summary>${conf.length} ${conf.length === 1 ? 'piece' : 'pieces'} of equipment in a set with no confirmed role</summary><p class="ct-upn">Each is rated as if the step stops without it. Confirm it once at onboarding: say whether the step keeps running without it.</p><ul class="ct-upl">${conf.map((e) => `<li><span class="ct-ut"><b>${esc(e.tag)}</b> ${esc(e.name)} <span class="ct-n">${esc(e.group)}</span></span>${btn('Confirm', { act: 'ct:why', data: { plant: key, eq: e.id }, small: true })}</li>`).join('')}</ul></details>` : ''}`);
   }
   W.V7CRIT.sheetNote = (k0) => { const key = k0 || decodeURIComponent((/^#\/p\/([^/?]+)/.exec(location.hash || '') || [])[1] || ''); return `<ul class="ct-mini">${TIERS.map((t) => `<li><b>${esc(LABEL[t])}</b> ${esc(sentence(key && plantRec(key) ? plant(key, t) : lib(t)))}</li>`).join('')}</ul>`; };
 

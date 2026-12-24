@@ -6,7 +6,7 @@
   'use strict';
   var SKIP = /^(ui7|persona75|peek74|plant7|object7|lib7|work7|flag73|help73|struct73|flows73|ingestui73|calls73|decisions7|guide79|aid79)\.js/;
   var FIXED = ['data.js', 'layout-digitalpaani.js', 'catalogue.js', 'flows.js', 'rca.js', 'app.js', 'runtime.js', 'structure73.js', 'nodes73.js', 'uplib79.js', 'names79.js', 'codes711.js', 'sev711.js', 'core7.js', 'shadow77.js', 'lang77.js', 'libadd78.js', 'libtrig78.js', 'libflow7.js', 'ovx78.js', 'upalert78.js', 'crit78.js', 'dyn78.js', 'sev78.js', 'uc711.js', 'own79.js', 'cal78.js', 'plantlib79.js', 'causes711.js', 'visits711.js', 'home79.js'];
-  var OWN = ['user-lang.js?v=11', 'find.js?v=11', 'assist.js?v=11', 'user.js?v=12', 'page.js?v=11'];
+  var OWN = ['user-lang.js?v=12', 'find.js?v=11', 'assist.js?v=12', 'user.js?v=14', 'page.js?v=11'];
   window.US_LOAD = { missing: [], from: '' };
   function load(list) {
     var i = 0;

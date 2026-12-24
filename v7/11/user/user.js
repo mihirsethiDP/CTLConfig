@@ -47,6 +47,13 @@
     }
     return null;
   }
+  /* 24 Dec: who is told about a visit at one step, from the User Center's rules for tasks */
+  function taskWhoWord(tier, step, lang) {
+    const UC = W.V7UC; if (!UC || !UC.taskTold) return ''; const tr = (x) => word1(x, lang) || x; const ts = UC.taskTold(tier || 'B', step);
+    if (!ts.length) return tr(step === 'remind' ? 'Nobody is reminded' : 'Nobody is told');
+    const by = {}; ts.forEach((t) => { (by[t.how] = by[t.how] || []).push(tr(t.name)); });
+    return ['call', 'whatsapp', 'app', 'email'].filter((h) => by[h]).map((h) => `${by[h].join(', ')}: ${tr(WHOW[h])}`).join(' \u00b7 ');
+  }
   /* a name: as written; then with the capitals an older list used; then, for "Pump, centrifugal", part by part */
   function word(text, lang) {
     if (lang === 'en') return text; let t = word1(text, lang); if (t != null) return t;
@@ -136,7 +143,7 @@
     const hasTr = (f) => safe(() => W.V7LANG.flowState(f.id, 'hi') !== 'none', false);
     const score = (t) => { if (!t.flow) return -1; const s = arr(t.flow.steps); return (hasTr(t.flow) ? 8 : 0) + (s.some((x) => x.type === 'reading') ? 4 : 0) + (s.some((x) => x.photo) ? 2 : 0) + (s.some((x) => x.type === 'wait' || x.type === 'question') ? 1 : 0); };
     const demo = out.tasks.slice().sort((a, b) => score(b) - score(a))[0] || null;
-    const late = out.tasks.filter((t) => t !== demo && t.flow && t.tier).sort((a, b) => (a.tier < b.tier ? -1 : a.tier > b.tier ? 1 : 0))[0] || null;
+    let late = out.tasks.filter((t) => t !== demo && t.flow && t.tier).sort((a, b) => (a.tier < b.tier ? -1 : a.tier > b.tier ? 1 : 0))[0] || null;
     const hash = (s) => { let h = 7; for (let k = 0; k < s.length; k++) h = (h * 31 + s.charCodeAt(k)) >>> 0; return h; };
     const days = (ev) => (ev ? ({ hour: 1, day: 1, week: 7, month: 30, year: 365 }[ev.unit] || 30) * (+ev.n || 1) : 30);
     /* v7/11: jobs of one visit fall due together, so a task that is due today brings the other jobs of its visit with it */
@@ -144,15 +151,24 @@
     out.visitUp = (t) => { if (t.plantLevel || !arr(t.eqIds).length) return null; const hs = t.eqIds.map((id) => out.homeOf(id)); return hs[0] && hs[0] !== '@loose' && hs.every((h) => h === hs[0]) ? hs[0] : null; };
     out.visitKey = (t) => { const VS = W.V7VISITS; const d = VS && (t.basis || 'calendar') === 'calendar' ? VS.days(t.every) : null; if (d == null) return null; const up = out.visitUp(t); return `${t.plantLevel ? '@plant' : up ? 'up:' + up : arr(t.eqIds).slice().sort().join('+')}|${d}`; };
     const vkey = out.visitKey;
-    const picked = out.tasks.filter((t) => t !== demo && t !== late && hash(t.name + '|' + t.tags.join(',')) % Math.max(1, Math.round(days(t.every))) === 0).slice(0, 6);
-    const rest = []; picked.forEach((t) => { const k = vkey(t); (k ? out.tasks.filter((x) => x !== demo && x !== late && vkey(x) === k) : [t]).forEach((x) => { if (!rest.includes(x)) rest.push(x); }); });
+    /* 24 Dec: a visit falls due whole, because it is what a person is told about. So the late job's visit is late with it, and
+       the job that is due now brings the other jobs of its visit */
+    const mates = (t) => { const k = t ? vkey(t) : null; return !t ? [] : k ? out.tasks.filter((x) => vkey(x) === k) : [t]; };
+    if (late && demo && vkey(demo) && vkey(late) === vkey(demo)) late = out.tasks.filter((t) => t.flow && t.tier && vkey(t) !== vkey(demo)).sort((a, b) => (a.tier < b.tier ? -1 : a.tier > b.tier ? 1 : 0))[0] || null;
+    const lateSet = late ? [late].concat(mates(late).filter((x) => x !== late)) : []; const demoSet = demo ? [demo].concat(mates(demo).filter((x) => x !== demo && !lateSet.includes(x))) : [];
+    const taken = (x) => lateSet.includes(x) || demoSet.includes(x);
+    const picked = out.tasks.filter((t) => !taken(t) && hash(t.name + '|' + t.tags.join(',')) % Math.max(1, Math.round(days(t.every))) === 0).slice(0, 6);
+    const rest = []; picked.forEach((t) => { mates(t).forEach((x) => { if (!taken(x) && !rest.includes(x)) rest.push(x); }); });
     const now = safe(() => v.now(), Date.now()); const hhmm = (ms) => { const d = new Date(ms + 330 * 60000); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
     out.clock = hhmm(now);
-    if (late) late.today = { state: 'overdue', lateH: out.crit(late.tier).lead + 1 };
-    if (demo) demo.today = { state: 'now', at: hhmm(now) };
+    { const tier = lateSet.map((t) => t.tier).filter(Boolean).sort()[0] || null; const lateH = out.crit(tier).lead + 1; lateSet.forEach((t) => { t.today = { state: 'overdue', lateH }; }); }
+    demoSet.forEach((t) => { t.today = { state: 'now', at: hhmm(now) }; });
     { const slot = {}; let n = 0; rest.forEach((t) => { const k = vkey(t) || t.id; if (!(k in slot)) slot[k] = n++; t.today = { state: 'later', at: hhmm(now + (slot[k] + 1) * 75 * 60000) }; }); }
-    out.demoTask = demo; out.lateTask = late;
-    out.today = [late, demo].concat(rest).filter(Boolean);
+    out.demoTask = demo; out.lateTask = late; out.lateVisit = lateSet;
+    out.today = lateSet.concat(demoSet, rest);
+    /* the criticality a visit is chased on: its most critical job. And one count for a visit, however many jobs it holds */
+    out.visitTier = (ts) => arr(ts).map((t) => t.tier).filter(Boolean).sort()[0] || null;
+    out.lines = (ts) => new Set(arr(ts).map((t) => vkey(t) || t.id)).size;
     out.counts = { tasks: tp.length, tasksAccepted: accT.length, taskLines: use.length };
 
     /* tasks that come on a condition, not on a date */
@@ -338,13 +354,18 @@
     /* v7/11: jobs on the same equipment that come round on the same interval are one visit: one line that opens to its jobs.
        A task counted in run-hours or raised by a reading has no visit: it comes on its own */
     const visitKey = (t) => VM().visitKey(t);
+    /* 24 Dec: a visit is one thing to do and one thing a person is told about. It counts once, however many jobs it holds */
+    const lines = (ts) => VM().lines(ts);
+    const visitOf = (t) => { const k = visitKey(t); return k ? VM().today.filter((x) => visitKey(x) === k) : [t]; };
+    /* the tasks of the first few lines of a list, so a visit is never cut in half */
+    const firstLines = (ts, max) => { const ks = []; const out = []; ts.forEach((t) => { const k = visitKey(t) || t.id; if (!ks.includes(k)) { if (ks.length >= max) return; ks.push(k); } out.push(t); }); return { ts: out, more: lines(ts) - ks.length }; };
     /* where a visit is: the process when it is drawn around one, else the equipment its jobs are on */
     const visitWhere = (L, g) => { const id = /^up:/.test(g.k) ? VM().visitUp(g.ts[0]) : null; const u = id ? VM().upOf(id) : null; if (!u) return where(L, g.ts[0]); const n = new Set([].concat(...g.ts.map((t) => arr(t.eqIds)))).size; return `${tag(u.tag)}${infoChip(L.N(u.typeName))}${n > 1 ? infoChip(L.T('On {n} pieces of equipment', { n })) : ''}`; };
     const visitRows = (L, xs, rowOf, keep) => { const gs = []; xs.forEach((t) => { const k = visitKey(t); let g = k ? gs.find((x) => x.k === k) : null; if (!g) gs.push(g = { k, ts: [] }); g.ts.push(t); });
       return gs.map((g) => (g.ts.length < 2 ? rowOf(g.ts[0]) : `<details class="us-visit"${keep && S().visit === g.k ? ' open' : ''}><summary class="us-visit-s" data-act="visit" data-k="${esc(g.k)}"><span class="us-row-m"><span class="us-row-t">${L.T('One visit: {n} jobs', { n: g.ts.length })}</span><span class="us-row-s">${visitWhere(L, g)}${infoChip(L.every(g.ts[0].every, g.ts[0].everyText))}</span></span><span class="us-row-r">${g.ts.some((t) => t.today && t.today.state === 'overdue') ? chip('us-c-late', L.T('Overdue')) : ''}${ICON.chev}</span></summary><div class="us-visit-b">${g.ts.map(rowOf).join('')}</div></details>`)).join(''); };
     const taskRow = (L, t) => row('task', { id: t.id }, `<span class="us-row-t">${L.N(t.name)}</span><span class="us-row-s">${kindChip(L, t.wt)}${where(L, t)}${critChip(L, t.tier)}</span>`, dueChip(L, t));
     function upRow(L, u, act) {
-      const iss = openIssues().filter((x) => issueAt(x, u)); const due = todays().filter((t) => taskAt(t, u.ids)).length;
+      const iss = openIssues().filter((x) => issueAt(x, u)); const due = lines(todays().filter((t) => taskAt(t, u.ids)));
       return row(act || 'up', { id: u.id }, `<span class="us-row-t">${tag(u.tag)} ${L.N(u.typeName)}</span><span class="us-row-s">${critChip(L, u.tier)}${infoChip(L.T('{n} equipment', { n: u.ids.length }))}${due ? infoChip(L.T('Tasks today: {n}', { n: due })) : ''}</span>`, iss.length ? sevChip(L, iss[0].band) : chip('us-c-ok', L.T('Nothing open')));
     }
     function eqRowHtml(L, e, act, o) {
@@ -363,7 +384,7 @@
         if (sv && w.start) s += ' ' + (r.left > 0 ? L.T('If nobody starts within {t}, {who}.', { t: L.durMin(r.left), who: L.N(w.start) }) : L.T('It should have been started {t} ago: {who}.', { t: L.durMin(Math.max(1, -r.left)), who: L.N(w.start) }));
         return s;
       }
-      if (r.state === 'overdue') return L.T('It is late by {t}.', { t: L.dur(r.lateH) }) + ' ' + (r.lateH >= r.leadAt ? L.T('The Lead has been told.') : L.T('The Lead is told when it is {t} late.', { t: L.dur(r.leadAt) }));
+      if (r.state === 'overdue') return (r.n > 1 ? L.T('One visit: {n} jobs', { n: r.n }) + '. ' : '') + L.T('It is late by {t}.', { t: L.dur(r.lateH) }) + ' ' + (r.lateH >= r.leadAt ? L.T('The Lead has been told.') : L.T('The Lead is told when it is {t} late.', { t: L.dur(r.leadAt) }));
       return r.state === 'now' ? L.T('It is due now.') : L.T('It is due today at {t}.', { t: esc(r.at) });
     }
     function briefCard(L) {
@@ -402,18 +423,23 @@
     }
     function slipCards(L) {
       const vm = VM(); const lateT = vm.today.filter((t) => t.today.state === 'overdue' && !trun(t.id).fin); const iss = openIssues().filter((x) => ir(x.id).status === 'open');
-      const items = lateT.map((t) => ({ k: 'task', t })).concat(iss.map((x) => ({ k: 'issue', x })));
+      /* 24 Dec: a late visit is one thing that has slipped, and the Lead reminds the Operator of it once */
+      const lateV = []; lateT.forEach((t) => { const k = visitKey(t); let g = k ? lateV.find((x) => x.k === k) : null; if (!g) lateV.push(g = { k, ts: [] }); g.ts.push(t); });
+      const items = lateV.map((g) => ({ k: 'task', t: g.ts[0], g })).concat(iss.map((x) => ({ k: 'issue', x })));
       const G = [{ g: 'what', label: 'What slipped', of: (it) => it.k, opts: [{ v: 'task', label: L.T('Late tasks') }, { v: 'issue', label: L.T('Issues nobody has started') }] }];
       const shown = facet('slip', items, G);
       const li = (cls, a, b, c) => `<li class="${cls}"><b>${a}</b><span class="us-tl-t">${b}</span><span>${c}</span></li>`;
       const more = (k, inner) => `<details class="us-all" data-keep="${k}"${S().open[k] ? ' open' : ''}><summary>${L.T('How it got here')}</summary>${inner}</details>`;
-      const tCard = (t) => { const c = vm.crit(t.tier); const h = t.today.lateH; const p = (x) => (h >= x ? 'is-past' : 'is-next');
-        return `<article class="us-card"><header><span class="us-row-t">${L.N(t.name)}</span><span class="us-row-s">${chip('us-c-late', L.T('late by {t}', { t: L.dur(h) }))}${where(L, t)}${critChip(L, t.tier)}</span></header><div class="us-card-a"><button type="button" class="us-btn" data-act="remind" data-id="${t.id}"${P().reminded[t.id] ? ' disabled' : ''}>${P().reminded[t.id] ? L.T('Reminder sent') : L.T('Remind the Operator')}</button><button type="button" class="us-btn us-primary" data-act="task" data-id="${t.id}">${L.T('Open it')}</button></div>`
-          + more('sl:' + t.id, `<ul class="us-tl us-tl-3">${li('is-past', L.T('When it was due'), '', L.T('The Operator sees it as due'))}${li(p(c.remind), L.T('First reminder'), L.T('after {t}', { t: L.dur(c.remind) }), L.T('The Operator is reminded'))}${li('is-rep', '', L.T('every {t}', { t: L.dur(c.repeat) }), L.T('The Operator is reminded again'))}${li(p(c.lead) + (h >= c.lead && h < c.senior ? ' is-you' : ''), L.T('Lead told'), L.T('after {t}', { t: L.dur(c.lead) }), '')}${li(p(c.senior), L.T('Senior Lead told'), L.T('after {t}', { t: L.dur(c.senior) }), '')}</ul><p class="us-sub">${L.T('The times follow its criticality: {tier}.', { tier: L.T(TIER[t.tier] || 'Standard') })}</p>`) + '</article>'; };
+      const tCard = (t, g) => { const many = !!g && g.ts.length > 1; const tier = many ? vm.visitTier(g.ts) : t.tier; const c = vm.crit(tier); const h = t.today.lateH; const p = (x) => (h >= x ? 'is-past' : 'is-next');
+        const rid = many ? 'v:' + g.k : t.id; const UC = W.V7UC; const own = !!(UC && UC.taskChanged && tier && UC.taskChanged(tier)); const who = (step) => taskWhoWord(tier, step, lang());   /* who is told was changed in the User Center */
+        const head = many ? `<span class="us-row-t">${L.T('One visit: {n} jobs', { n: g.ts.length })}</span><span class="us-row-s">${chip('us-c-late', L.T('late by {t}', { t: L.dur(h) }))}${visitWhere(L, g)}${infoChip(L.every(t.every, t.everyText))}${critChip(L, tier)}</span>` : `<span class="us-row-t">${L.N(t.name)}</span><span class="us-row-s">${chip('us-c-late', L.T('late by {t}', { t: L.dur(h) }))}${where(L, t)}${critChip(L, t.tier)}</span>`;
+        return `<article class="us-card${many ? ' us-card-visit' : ''}"><header>${head}</header><div class="us-card-a"><button type="button" class="us-btn" data-act="remind" data-id="${esc(rid)}"${P().reminded[rid] ? ' disabled' : ''}>${P().reminded[rid] ? L.T('Reminder sent') : L.T('Remind the Operator')}</button>${many ? `<button type="button" class="us-btn us-primary" data-act="visit-go" data-k="${esc(g.k)}">${L.T('Open it')}</button>` : `<button type="button" class="us-btn us-primary" data-act="task" data-id="${t.id}">${L.T('Open it')}</button>`}</div>`
+          + (many ? `<p class="us-sub us-one-msg">${L.T('One message each time for the visit, not one for each job.')}</p>` : '')
+          + more('sl:' + rid, `<ul class="us-tl us-tl-3">${li('is-past', L.T('When it was due'), '', own ? who('due') : L.T('The Operator sees it as due'))}${li(p(c.remind), L.T('First reminder'), L.T('after {t}', { t: L.dur(c.remind) }), own ? who('remind') : L.T('The Operator is reminded'))}${li('is-rep', '', L.T('every {t}', { t: L.dur(c.repeat) }), own ? who('remind') : L.T('The Operator is reminded again'))}${li(p(c.lead) + (h >= c.lead && h < c.senior ? ' is-you' : ''), own ? '' : L.T('Lead told'), L.T('after {t}', { t: L.dur(c.lead) }), own ? who('lead') : '')}${li(p(c.senior), own ? '' : L.T('Senior Lead told'), L.T('after {t}', { t: L.dur(c.senior) }), own ? who('senior') : '')}</ul><p class="us-sub">${L.T('The times follow its criticality: {tier}.', { tier: L.T(TIER[tier] || 'Standard') })}</p>`) + '</article>'; };
       const iCard = (x) => { const sv = vm.sev(x.band); const w = vm.who(x.band); const h = x.openedMin / 60; const p = (v) => (h >= v ? 'is-past' : 'is-next');
         return `<article class="us-card"><header><span class="us-row-t">${L.N(x.title)}</span><span class="us-row-s">${sevChip(L, x.band)}${chip('us-c-new', L.T('Not started'))}${tag(x.tag)}${critChip(L, x.tier)}<span class="us-ago">${agoText(L, x.openedMin)}</span></span></header><div class="us-card-a us-card-a1"><button type="button" class="us-btn us-primary" data-act="issue" data-id="${x.id}">${L.T('Open it')}</button></div>`
           + more('sl:' + x.id, sv ? `<ul class="us-tl us-tl-3">${li('is-past', L.T('When it opens'), '', L.N(w.now))}${li(p(sv.start), L.T('Not started in {t}', { t: L.dur(sv.start) }), '', L.NC(w.start))}${li(p(sv.fix), L.T('Not fixed in {t}', { t: L.dur(sv.fix) }), '', L.NC(w.fix))}${li('is-rep', L.T('Then every {t}', { t: L.dur(sv.repeat) }), '', L.NC(w.repeat))}</ul><p class="us-sub">${L.T('The times follow its severity: {band}.', { band: x.band === 'emergency' ? `${L.T('Major')} \u00b7 ${L.T('Emergency')}` : L.T(cap(x.band)) })}</p>` : `<p class="us-note">${L.T('Shown in the app and the morning email. Nobody is reminded.')}</p>`) + '</article>'; };
-      return `<h2 class="us-h">${L.T('Slipping')} · ${items.length}</h2>` + (items.length ? fbar(L, 'slip', G, items.length, shown.length) + shown.map((it) => (it.k === 'task' ? tCard(it.t) : iCard(it.x))).join('') : `<p class="us-quiet">${L.T('Nothing has slipped.')}</p>`);
+      return `<h2 class="us-h">${L.T('Slipping')} · ${items.length}</h2>` + (items.length ? fbar(L, 'slip', G, items.length, shown.length) + shown.map((it) => (it.k === 'task' ? tCard(it.t, it.g) : iCard(it.x))).join('') : `<p class="us-quiet">${L.T('Nothing has slipped.')}</p>`);
     }
     /* one process, or one piece of equipment: what is open there, what is due there, what it holds */
     function place(L, level, id) {
@@ -430,7 +456,7 @@
       const eqs = u ? (u.self ? [u.self] : []).concat(u.eq) : [];
       return head
         + `<h3 class="us-h">${L.T('Open here')} · ${iss.length}</h3>${iss.length ? `<div class="us-list">${iss.map((x) => issueRow(L, x)).join('')}</div>` : `<p class="us-quiet">${L.T('Nothing open here.')}</p>`}`
-        + `<h3 class="us-h">${L.T('Due here')} · ${td.length}</h3>${td.length ? `<div class="us-list">${visitRows(L, td, (t) => taskRow(L, t))}</div>` : `<p class="us-quiet">${L.T('Nothing is due here today.')}</p>`}`
+        + `<h3 class="us-h">${L.T('Due here')} · ${lines(td)}</h3>${td.length ? `<div class="us-list">${visitRows(L, td, (t) => taskRow(L, t))}</div>` : `<p class="us-quiet">${L.T('Nothing is due here today.')}</p>`}`
         + (u ? `<h3 class="us-h">${L.T('Equipment')} · ${eqs.length}</h3><div class="us-list">${eqs.map((q) => eqRowHtml(L, q)).join('')}</div>` : '')
         + `<h3 class="us-h">${L.T('Sensors')} · ${sens.length}</h3>${sens.length ? `<ul class="us-plain">${sens.map((s) => sensorLi(L, s)).join('')}</ul>` : `<p class="us-quiet">${L.T('No sensors here.')}</p>`}`
         + (loose ? '' : `<div class="us-foot us-foot-1"><button type="button" class="us-btn" data-act="r-here" data-level="${level}" data-id="${esc(id)}">${ICON.report} ${L.T('Report a problem here')}</button></div>`);
@@ -478,7 +504,8 @@
       const ids = (p) => { const o = obj(p); if (!o) return null; return p.level === 'up' ? o.ids : p.level === 'eq' ? [o.id] : [].concat(...o.ups.map((u) => u.ids)); };
       const label = (p) => { const o = obj(p); return !o ? '' : p.level === 'stage' ? `<b>${L.N(o.label)}</b>` : `${tag(o.tag)} <b>${L.N(o.typeName)}</b>`; };
       const sensFor = (b) => { let ss = []; if (b.place) ss = vm.sensorsAt(ids(b.place) || []); else if (b.places) ss = vm.sensorsAt([].concat(...b.places.map((p) => ids(p) || []))); else ss = vm.sensorsAt(vm.eqs.map((e) => e.id)); return b.reading ? ss.filter((s) => s.name === b.reading) : ss; };
-      const one = (r) => (r.type === 'issue' ? issueRow(L, issueOf(r.id)) : taskRow(L, taskOf(r.id)));
+      const one = (r) => (r.type === 'issue' ? issueRow(L, issueOf(r.id)) : r.n > 1 ? visitRows(L, visitOf(taskOf(r.id)).filter((t) => !trun(t.id).fin), (t) => taskRow(L, t)) : taskRow(L, taskOf(r.id)));
+      const lstT = (ts, max) => { const f = firstLines(ts, max); return ts.length ? `<div class="us-list">${visitRows(L, f.ts, (t) => taskRow(L, t))}</div>${f.more > 0 ? `<p class="us-ai-more">${L.T('and {n} more', { n: f.more })}</p>` : ''}` : ''; };
       const helpText = `<p>${L.T('I know {plant}: its stages, processes, equipment and sensors, what is open and what is due, the steps of each task, the limits on each reading, and who is told when something slips.', { plant: `<b>${esc(vm.plant.name)}</b>` })}</p><p class="us-note">${L.T('I only read. I change nothing by myself: where there is something to do, I give you the button that opens it.')}</p>`;
       if (a.a === 'brief') {
         const rk = pressing(); if (!rk.length) return `<p>${L.T(lead() ? 'Nothing has slipped.' : 'Nothing needs you right now.')}</p>` + src('Open issues', 'Tasks today');
@@ -491,13 +518,13 @@
         return `<p>${headTxt}</p>${lst(xs, 5, (x) => issueRow(L, x))}` + src('Open issues');
       }
       if (a.a === 'tasks') {
-        let ts = todays(); const pi = ids(a.place); if (pi) ts = ts.filter((t) => taskAt(t, pi)); const n = (s) => ts.filter((t) => t.today.state === s).length;
-        return `<p>${a.place ? L.T('Due at {where} today: {n}', { where: label(a.place), n: ts.length }) : L.T('Tasks today: {n}', { n: ts.length })}</p>${ts.length ? `<p class="us-row-s">${n('overdue') ? chip('us-c-late', `${L.T('Overdue')}: ${n('overdue')}`) : ''}${n('now') ? chip('us-c-now', `${L.T('Due now')}: ${n('now')}`) : ''}${n('later') ? chip('us-c-time', `${L.T('Later today')}: ${n('later')}`) : ''}</p>` : ''}${lst(ts, 5, (t) => taskRow(L, t))}` + src('Tasks today');
+        let ts = todays(); const pi = ids(a.place); if (pi) ts = ts.filter((t) => taskAt(t, pi)); const n = (s) => lines(ts.filter((t) => t.today.state === s));
+        return `<p>${a.place ? L.T('Due at {where} today: {n}', { where: label(a.place), n: lines(ts) }) : L.T('Tasks today: {n}', { n: lines(ts) })}</p>${ts.length ? `<p class="us-row-s">${n('overdue') ? chip('us-c-late', `${L.T('Overdue')}: ${n('overdue')}`) : ''}${n('now') ? chip('us-c-now', `${L.T('Due now')}: ${n('now')}`) : ''}${n('later') ? chip('us-c-time', `${L.T('Later today')}: ${n('later')}`) : ''}</p>` : ''}${lstT(ts, 5)}` + src('Tasks today');
       }
       if (a.a === 'late') {
         const lt = todays().filter((t) => t.today.state === 'overdue'); const is = openIssues().filter((x) => { const sv = vm.sev(x.band); return ir(x.id).status === 'open' && sv && x.openedMin >= sv.start * 60; });
         if (!lt.length && !is.length) return `<p>${L.T('Nothing is late.')}</p>` + src('Tasks today', 'Who is told and when');
-        return (lt.length ? `<p>${L.T('Late tasks')}: ${lt.length}</p>${lst(lt, 4, (t) => taskRow(L, t))}` : '') + (is.length ? `<p>${L.T('Issues past the time they should have been started')}: ${is.length}</p>${lst(is, 4, (x) => issueRow(L, x))}` : '') + src('Tasks today', 'Open issues', 'Who is told and when');
+        return (lt.length ? `<p>${L.T('Late tasks')}: ${lines(lt)}</p>${lstT(lt, 4)}` : '') + (is.length ? `<p>${L.T('Issues past the time they should have been started')}: ${is.length}</p>${lst(is, 4, (x) => issueRow(L, x))}` : '') + src('Tasks today', 'Open issues', 'Who is told and when');
       }
       if (a.a === 'place' || a.a === 'places') {
         if (a.a === 'places') { const os = a.places.map((p) => ({ p, o: obj(p) })).filter((x) => x.o);
@@ -506,7 +533,7 @@
         if (p.level === 'stage') return `<p>${label(p)} ${infoChip(L.T('{n} processes', { n: o.ups.length }))}${infoChip(L.T('{n} equipment', { n: o.ups.reduce((k, u) => k + u.ids.length, 0) }))}</p>${lst(o.ups, 6, (u) => upRow(L, u))}<div class="us-ai-act"><button type="button" class="us-btn" data-act="stage" data-id="${esc(o.key)}">${L.T('Show them on Overview')}</button></div>` + src('Plant structure', 'Open issues');
         const pi = ids(p); const iss = openIssues().filter((x) => (p.level === 'up' ? issueAt(x, o) : x.eqId === o.id)); const td = todays().filter((t) => taskAt(t, pi)); const ss = vm.sensorsAt(pi);
         return `<p>${label(p)}</p><p class="us-row-s">${chip('us-c-what', L.T(p.level === 'up' ? 'Process' : 'Equipment'))}${p.level === 'eq' ? runChip(L, o.run) : ''}${stageChip(L, vm, o.stage)}${critChip(L, o.tier)}${p.level === 'up' ? infoChip(L.T('{n} equipment', { n: o.ids.length })) : ''}${infoChip(L.T('Sensors: {n}', { n: ss.length }))}</p>`
-          + `<p>${L.T('Open here')}: ${iss.length} · ${L.T('Due here')}: ${td.length}</p>${lst(iss, 2, (x) => issueRow(L, x))}${lst(td, 2, (t) => taskRow(L, t))}`
+          + `<p>${L.T('Open here')}: ${iss.length} · ${L.T('Due here')}: ${lines(td)}</p>${lst(iss, 2, (x) => issueRow(L, x))}${lstT(td, 2)}`
           + (ss.length ? `<ul class="us-plain">${cut(ss, 4, (s) => sensorLi(L, s))}</ul>` : '')
           + `<div class="us-ai-act"><button type="button" class="us-btn" data-act="${p.level}" data-id="${esc(o.id)}">${L.T('Open it')}</button></div>` + src('Plant structure', 'Readings', 'Open issues', 'Tasks today');
       }
@@ -551,10 +578,10 @@
 
     const SCREEN = {
       home(L) {
-        const iss = openIssues(); const td = todays(); const over = td.filter((t) => t.today.state === 'overdue').length; const worst = iss[0] || null;
+        const iss = openIssues(); const td = todays(); const over = lines(td.filter((t) => t.today.state === 'overdue')); const worst = iss[0] || null;
         const sum = (n, label, cls, to) => `<button type="button" class="us-sum-b ${cls}" data-act="nav" data-to="${to}"><b>${n}</b><span>${label}</span></button>`;
         return briefCard(L)
-          + `<div class="us-sum">${sum(iss.length, L.T('Open issues'), worst ? 'is-' + worst.band : '', 'issues')}${sum(over, L.T('Overdue'), over ? 'is-late' : '', 'tasks')}${sum(td.length, L.T('Tasks today'), '', 'tasks')}</div>`
+          + `<div class="us-sum">${sum(iss.length, L.T('Open issues'), worst ? 'is-' + worst.band : '', 'issues')}${sum(over, L.T('Overdue'), over ? 'is-late' : '', 'tasks')}${sum(lines(td), L.T('Tasks today'), '', 'tasks')}</div>`
           + homeReadings(L) + (lead() ? slipCards(L) : '')
           + `<h2 class="us-h" data-anchor="proc">${L.T('Processes')} · ${VM().ups.length}</h2>` + upList(L, 'home');
       },
@@ -590,7 +617,7 @@
         const G = [{ g: 'when', label: 'When', of: stateOf, opts: [{ v: 'overdue', label: L.T('Overdue') }, { v: 'now', label: L.T('Due now') }, { v: 'later', label: L.T('Later today') }, { v: 'done', label: L.T('Done') }] },
           { g: 'kind', label: 'Kind of work', of: (t) => t.wt, opts: Object.keys(KIND).map((k) => ({ v: k, label: L.T(KIND[k]) })) }, stageGroup(L, (t) => t.stage)];
         const shown = facet('tasks', td, G);
-        const grp = (state, title) => { const xs = shown.filter((t) => stateOf(t) === state); return xs.length ? `<h2 class="us-h">${title} · ${xs.length}</h2><div class="us-list">${visitRows(L, xs, (t) => taskRow(L, t), true)}</div>` : ''; };
+        const grp = (state, title) => { const xs = shown.filter((t) => stateOf(t) === state); return xs.length ? `<h2 class="us-h">${title} · ${lines(xs)}</h2><div class="us-list">${visitRows(L, xs, (t) => taskRow(L, t), true)}</div>` : ''; };
         const cond = vm.conds.slice(0, 3);
         if (!td.length) return `<p class="us-quiet">${L.T('Nothing is due today.')}</p>`;
         return fbar(L, 'tasks', G, td.length, shown.length) + (shown.length ? grp('overdue', L.T('Overdue')) + grp('now', L.T('Due now')) + grp('later', L.T('Later today')) + grp('done', L.T('Done')) : fnone(L, 'tasks'))
@@ -627,7 +654,7 @@
     function sumOf(key) {
       const vm = vmOf(key); const st = S().by[key] || newPlantState();
       const open = vm.issues.concat(arr(st.added)).filter((x) => !DONE.includes((st.ir[x.id] || { status: 'open' }).status)).sort((a, b) => SEV_RANK[a.band] - SEV_RANK[b.band]);
-      const over = vm.today.filter((t) => t.today.state === 'overdue' && !(st.tr[t.id] || {}).fin).length;
+      const over = vm.lines(vm.today.filter((t) => t.today.state === 'overdue' && !(st.tr[t.id] || {}).fin));
       return { open: open.length, worst: open[0] ? open[0].band : null, over };
     }
     function plantSheet(L) {
@@ -648,7 +675,7 @@
       const L = speaker(lang()); const r = route(); const name = r[0]; const vm = VM();
       const body = (SCREEN[name] || SCREEN.home)(L, r[1]);
       const title = { home: esc(vm.plant.name), up: L.T(r[1] === '@loose' ? 'Other equipment' : 'Process'), eq: L.T('Equipment'), search: L.T('Search'), issues: L.T('Issues'), issue: L.T('Issues'), tasks: L.T('Tasks'), task: L.T('Tasks'), report: L.T('Report a problem'), lang: L.T('Language'), ask: L.T('Assistant') }[name] || esc(vm.plant.name);
-      const deep = S().stack.length > 1; const tab = S().stack[0][0]; const nI = openIssues().length; const nT = todays().length; const m = many();
+      const deep = S().stack.length > 1; const tab = S().stack[0][0]; const nI = openIssues().length; const nT = lines(todays()); const m = many();   /* 24 Dec: the badge counts a visit once */
       const nav = (to, icon, label, n) => `<button type="button" class="us-nav-b${tab === to ? ' is-on' : ''}" data-act="nav" data-to="${to}"${tab === to ? ' aria-current="page"' : ''}>${icon}${n ? `<span class="us-nav-n">${n}</span>` : ''}<span>${label}</span></button>`;
       const role = `<span class="us-role">${L.T(ROLE[S().role] || 'Operator')}</span>`;
       const t = name === 'home'
@@ -685,7 +712,8 @@
       if (name === 'stage') { if (from === 'search') remember(); S().f.home = { stage: [id] }; S().stack = [['home']]; draw(); const sc = el.querySelector('.us-scr'); const h = el.querySelector('[data-anchor="proc"]'); if (sc && h) sc.scrollTop = Math.max(0, h.offsetTop - 8); return; }
       if (name === 'f') { const f = S().f[d.l] || (S().f[d.l] = {}); const cur = arr(f[d.g]); f[d.g] = !d.v ? [] : d.one ? (cur.includes(d.v) ? [] : [d.v]) : cur.includes(d.v) ? cur.filter((x) => x !== d.v) : cur.concat([d.v]); draw({ keep: true }); return; }
       if (name === 'f-clear') { S().f[d.l] = {}; draw({ keep: true }); return; }
-      if (name === 'visit') { S().visit = S().visit === d.k ? '' : d.k; draw({ keep: true }); return; }   /* v7/11: a visit opens to its jobs */
+      if (name === 'visit') { S().visit = S().visit === d.k ? '' : d.k; draw({ keep: true }); return; }
+      if (name === 'visit-go') { S().visit = d.k; go(['tasks']); return; }   /* 24 Dec: from a late visit to its jobs */   /* v7/11: a visit opens to its jobs */
       if (name === 'more') { S().open[d.k] = !S().open[d.k]; if (from === 'search') syncSearch(); else draw({ keep: true }); return; }
       if (name === 'q-clear') { S().q = ''; S().f.search = {}; draw(); const inp = el.querySelector('[data-in="q"]'); if (inp && inp.focus) inp.focus(); return; }
       if (name === 'q-set') { S().q = d.q || ''; S().f.search = {}; draw(); return; }

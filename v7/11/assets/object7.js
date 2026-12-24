@@ -655,7 +655,7 @@
     let out = card({
       title: folded ? `${plural(rows.length, 'task')}, ${plural(f.visits, 'visit')}` : plural(rows.length, 'task'),
       sub: 'They travel with the type to every plant. Routine checks become one task per type at a plant. The flow is the steps a person works through.'
-        + (folded ? ` Tasks that share an interval are done on one visit, so they are listed by visit: open one for its tasks.${lt.library === 'process' ? ' At a plant the jobs of the equipment that takes part in the process join the same visits.' : ''}` : ''),
+        + (folded ? ` Tasks that share an interval are done on one visit, so they are listed by visit: open one for its tasks. At a plant a visit falls due on one date, and people are told once for it.${lt.library === 'process' ? ' At a plant the jobs of the equipment that takes part in the process join the same visits.' : ''}` : ''),
       body,
       actions: [addBtn(lt, 'task', 'Add a task')],
     });
