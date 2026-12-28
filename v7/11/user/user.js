@@ -32,17 +32,18 @@
   const SHORT = { en: 'EN', hi: 'हि', mr: 'म', ta: 'த' };
   const IX = { hi: 0, mr: 1, ta: 2 };
   const globalLang = () => { const l = safe(() => W.V7LANG.cur(), 'en'); return LANGS.some((x) => x.id === l) ? l : 'en'; };
-  const WHOW = { call: 'Phone call', whatsapp: 'WhatsApp', app: 'In the app', email: 'Email' };
+  const WHOW = { call: 'Phone call', whatsapp: 'WhatsApp', sms: 'SMS', alarm: 'Full-screen alarm', app: 'In the app', email: 'Email' };
   const word1 = (text, lang) => { const d = (W.US_WORDS || {})[text]; if (d && d[IX[lang]]) return d[IX[lang]]; const t = safe(() => W.V7LANG.t(text, lang), null); return t == null ? null : t; };
   /* v7/11: who is told comes from the User Center as a sentence in English. Here it is said as a list, built from words the app has */
   function whoWord(text, lang) {
     const UC = W.V7UC; if (!UC) return null; const t0 = String(text).toLowerCase(); const tr = (s) => word1(s, lang) || s;
     for (const cls of UC.CLASSES) for (const step of UC.STEPS) {
       if (UC.clause(cls, step).toLowerCase() !== t0) continue;
-      const ts = UC.told(cls, step); if (!ts.length) return tr(step === 'repeat' ? 'Nobody is reminded' : 'Nobody is told');
+      const ts = UC.told(cls, step); if (!ts.length) return tr('Nobody is told');
+      /* 28 Dec: a role may be told several ways at once, so the list is by way: who gets a call, who a WhatsApp, who the alarm */
       const by = {}; ts.forEach((t) => { (by[t.how] = by[t.how] || []).push(tr(t.name)); });
-      let s = ['call', 'whatsapp', 'app', 'email'].filter((h) => by[h]).map((h) => `${by[h].join(', ')}: ${tr(WHOW[h])}`).join(' \u00b7 ');
-      if (step === 'now') { const f = UC.flags(cls); if (f.alarm) s += ' \u00b7 ' + tr('Full-screen alarm'); if (f.hooter) s += ' \u00b7 ' + tr('Plant hooter'); if (f.digest) s += ' \u00b7 ' + tr('Morning email'); }
+      let s = ['call', 'whatsapp', 'sms', 'alarm', 'app', 'email'].filter((h) => by[h]).map((h) => `${by[h].join(', ')}: ${tr(WHOW[h])}`).join(' \u00b7 ');
+      if (step === 'now') { const f = UC.flags(cls); if (f.hooter) s += ' \u00b7 ' + tr('Plant hooter'); if (f.digest && by.email) s += ' \u00b7 ' + tr('Morning email'); }
       return s;
     }
     return null;
@@ -52,7 +53,7 @@
     const UC = W.V7UC; if (!UC || !UC.taskTold) return ''; const tr = (x) => word1(x, lang) || x; const ts = UC.taskTold(tier || 'B', step);
     if (!ts.length) return tr(step === 'remind' ? 'Nobody is reminded' : 'Nobody is told');
     const by = {}; ts.forEach((t) => { (by[t.how] = by[t.how] || []).push(tr(t.name)); });
-    return ['call', 'whatsapp', 'app', 'email'].filter((h) => by[h]).map((h) => `${by[h].join(', ')}: ${tr(WHOW[h])}`).join(' \u00b7 ');
+    return ['call', 'whatsapp', 'sms', 'alarm', 'app', 'email'].filter((h) => by[h]).map((h) => `${by[h].join(', ')}: ${tr(WHOW[h])}`).join(' \u00b7 ');
   }
   /* a name: as written; then with the capitals an older list used; then, for "Pump, centrifugal", part by part */
   function word(text, lang) {
@@ -117,8 +118,8 @@
       const cs = all.filter((o) => o.k === 'c' && o.value != null); return role === 'op' ? kinds.slice(0, 4) : role === 'lead' ? cs.slice(0, 2).concat(kinds.slice(0, 2)) : cs.slice(0, 3).concat(kinds.slice(0, 1)); };
     out.sensorsAt = (ids) => sensOf(ids); out.readingNames = [...new Set(sens.map((s) => s.name))];
     out.crit = (tier) => safe(() => CR.plant(KEY, tier), null) || { remind: 4, repeat: 8, lead: 24, senior: 48 };
-    out.sev = (band) => (band === 'caution' ? null : safe(() => SV.plant(KEY, band), null) || { start: 8, fix: 24, repeat: 8 });
-    out.who = (band) => safe(() => SV.WHO[band], null) || { now: '', start: '', fix: '', repeat: '' };
+    out.sev = (band) => (band === 'caution' ? null : safe(() => SV.plant(KEY, band), null) || { start: 8, fix: 24 });
+    out.who = (band) => safe(() => SV.WHO[band], null) || { now: '', start: '', fix: '', twice: '' };
     out.unitOf = (reading) => (RD[reading] ? RD[reading].unit || '' : '');
     out.linkOf = (step) => { const x = step && step.link ? safe(() => C().linkTarget(step.link), null) : null; if (!x) return null; const f = flowById(x.flow); return { name: x.name, steps: f ? arr(f.steps) : [] }; };
     out.fmtVal = (val, unit, kind) => safe(() => v.fmtVal(val, unit, kind), `${val}${unit ? ' ' + unit : ''}`);
@@ -315,7 +316,7 @@
     function whoLines(L, x) {
       const sv = VM().sev(x.band); const w = VM().who(x.band);
       if (!sv) return `<p class="us-note">${L.T('Shown in the app and the morning email. Nobody is reminded.')}</p>`;
-      return `<ul class="us-tl"><li><b>${L.T('Not started in {t}', { t: L.dur(sv.start) })}</b><span>${L.NC(w.start)}</span></li><li><b>${L.T('Not fixed in {t}', { t: L.dur(sv.fix) })}</b><span>${L.NC(w.fix)}</span></li><li><b>${L.T('Then every {t}', { t: L.dur(sv.repeat) })}</b><span>${L.NC(w.repeat)}</span></li></ul>`;
+      return `<ul class="us-tl"><li><b>${L.T('Not started in {t}', { t: L.dur(sv.start) })}</b><span>${L.NC(w.start)}</span></li><li><b>${L.T('Not fixed in {t}', { t: L.dur(sv.fix) })}</b><span>${L.NC(w.fix)}</span></li><li><b>${L.T('Not fixed in {t}', { t: L.dur(sv.fix * 2) })}</b><span>${L.NC(w.twice)}</span></li></ul>`;
     }
     function bandBar(x) {
       const lo = x.valid[0]; const hi = x.valid[1]; const span = hi - lo || 1; const pos = (val) => Math.max(0, Math.min(100, ((val - lo) / span) * 100));
@@ -438,7 +439,7 @@
           + more('sl:' + rid, `<ul class="us-tl us-tl-3">${li('is-past', L.T('When it was due'), '', own ? who('due') : L.T('The Operator sees it as due'))}${li(p(c.remind), L.T('First reminder'), L.T('after {t}', { t: L.dur(c.remind) }), own ? who('remind') : L.T('The Operator is reminded'))}${li('is-rep', '', L.T('every {t}', { t: L.dur(c.repeat) }), own ? who('remind') : L.T('The Operator is reminded again'))}${li(p(c.lead) + (h >= c.lead && h < c.senior ? ' is-you' : ''), own ? '' : L.T('Lead told'), L.T('after {t}', { t: L.dur(c.lead) }), own ? who('lead') : '')}${li(p(c.senior), own ? '' : L.T('Senior Lead told'), L.T('after {t}', { t: L.dur(c.senior) }), own ? who('senior') : '')}</ul><p class="us-sub">${L.T('The times follow its criticality: {tier}.', { tier: L.T(TIER[tier] || 'Standard') })}</p>`) + '</article>'; };
       const iCard = (x) => { const sv = vm.sev(x.band); const w = vm.who(x.band); const h = x.openedMin / 60; const p = (v) => (h >= v ? 'is-past' : 'is-next');
         return `<article class="us-card"><header><span class="us-row-t">${L.N(x.title)}</span><span class="us-row-s">${sevChip(L, x.band)}${chip('us-c-new', L.T('Not started'))}${tag(x.tag)}${critChip(L, x.tier)}<span class="us-ago">${agoText(L, x.openedMin)}</span></span></header><div class="us-card-a us-card-a1"><button type="button" class="us-btn us-primary" data-act="issue" data-id="${x.id}">${L.T('Open it')}</button></div>`
-          + more('sl:' + x.id, sv ? `<ul class="us-tl us-tl-3">${li('is-past', L.T('When it opens'), '', L.N(w.now))}${li(p(sv.start), L.T('Not started in {t}', { t: L.dur(sv.start) }), '', L.NC(w.start))}${li(p(sv.fix), L.T('Not fixed in {t}', { t: L.dur(sv.fix) }), '', L.NC(w.fix))}${li('is-rep', L.T('Then every {t}', { t: L.dur(sv.repeat) }), '', L.NC(w.repeat))}</ul><p class="us-sub">${L.T('The times follow its severity: {band}.', { band: x.band === 'emergency' ? `${L.T('Major')} \u00b7 ${L.T('Emergency')}` : L.T(cap(x.band)) })}</p>` : `<p class="us-note">${L.T('Shown in the app and the morning email. Nobody is reminded.')}</p>`) + '</article>'; };
+          + more('sl:' + x.id, sv ? `<ul class="us-tl us-tl-3">${li('is-past', L.T('When it opens'), '', L.N(w.now))}${li(p(sv.start), L.T('Not started in {t}', { t: L.dur(sv.start) }), '', L.NC(w.start))}${li(p(sv.fix), L.T('Not fixed in {t}', { t: L.dur(sv.fix) }), '', L.NC(w.fix))}${li(p(sv.fix * 2), L.T('Not fixed in {t}', { t: L.dur(sv.fix * 2) }), '', L.NC(w.twice))}</ul><p class="us-sub">${L.T('The times follow its severity: {band}.', { band: x.band === 'emergency' ? `${L.T('Major')} \u00b7 ${L.T('Emergency')}` : L.T(cap(x.band)) })}</p>` : `<p class="us-note">${L.T('Shown in the app and the morning email. Nobody is reminded.')}</p>`) + '</article>'; };
       return `<h2 class="us-h">${L.T('Slipping')} · ${items.length}</h2>` + (items.length ? fbar(L, 'slip', G, items.length, shown.length) + shown.map((it) => (it.k === 'task' ? tCard(it.t, it.g) : iCard(it.x))).join('') : `<p class="us-quiet">${L.T('Nothing has slipped.')}</p>`);
     }
     /* one process, or one piece of equipment: what is open there, what is due there, what it holds */

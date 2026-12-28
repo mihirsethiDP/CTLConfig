@@ -215,6 +215,12 @@ check('walk', 'every review frame draws', Object.keys(html).every((k) => html[k]
   const sh = PR.lead(); sh.lang = 'hi'; const hh = text(mount(sh).html()); check('told by visit', 'its words are in the four languages', /हर बार एक ही संदेश/.test(hh) && ['hi', 'mr', 'ta'].every((lg, i) => { const w = g.US_WORDS['One message each time for the visit, not one for each job.']; return Array.isArray(w) && !!w[i]; }));
 }
 
+/* 28 Dec: the notification table, as the phone says it */
+{ const en = text(mount(PR.lead()).html()); const sh = PR.lead(); sh.lang = 'hi'; const hi = text(mount(sh).html()); const W3 = g.US_WORDS;
+  check('notification table', 'an issue that stays open has three steps and nothing that repeats: not started, overdue, twice overdue', !/Then every/.test(en) && /Not started in 1 hour/.test(en) && /Not fixed in 4 hours/.test(en) && /Not fixed in 8 hours/.test(en) && /Not fixed in 2 days/.test(en));
+  check('notification table', 'who is told is the table: several ways at once for an emergency, and the Client viewer on WhatsApp', /Operator, the Lead and the Senior Lead are told on WhatsApp, by SMS and by a phone call, with a full-screen alarm, and the Client viewer is told on WhatsApp/.test(en) && /Site Admin/.test(en));
+  check('notification table', 'in Hindi it is a list by way, with the new ways and roles in words of their own', /एसएमएस/.test(hi) && /फुल-स्क्रीन अलार्म/.test(hi) && /क्लाइंट/.test(hi) && /साइट एडमिन/.test(hi) && !/Client viewer|Site Admin|SMS/.test(hi) && ['SMS', 'Site Admin', 'Client viewer'].every((w) => Array.isArray(W3[w]) && W3[w].length === 3 && W3[w].every(Boolean)), hi.slice(hi.indexOf('एसएमएस') - 120, hi.indexOf('एसएमएस') + 160)); }
+
 const failed = results.filter((x) => !x).length;
 console.log(`user screens: ${results.length - failed}/${results.length} checks pass`);
 process.exit(failed ? 1 : 0);

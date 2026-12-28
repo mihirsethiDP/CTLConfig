@@ -813,14 +813,20 @@ window.V7 = (function () {
     const ppl = dOf(key).people; const by = (r) => ppl.filter((p) => p.role === r); const out = []; const add = (p, how) => out.push({ who: p.name, role: ROLE[p.role] || p.role, how, at });
     if (commissioning) { [...by('l3'), ...by('l4')].forEach((p) => { if (p.phone && p.phone.verified) add(p, channelOf(p)); add(p, 'in the app'); }); return out; }
     /* v7/11: on a Live plant, who is told when an issue opens is set in the User Center, by role and by severity */
-    if (window.V7UC) { const UC = window.V7UC; const fl = UC.flags(band); UC.told(band, 'now').forEach((t) => by(t.key).forEach((p) => { add(p, t.how === 'call' ? 'phone call' : t.how === 'whatsapp' ? channelOf(p) : t.how === 'email' ? 'email' : 'in the app'); if (fl.alarm) add(p, 'full-screen alarm'); if (fl.digest) add(p, 'morning email'); })); if (fl.hooter) out.push({ who: 'Plant hooter', role: '', how: 'hooter', at }); return out; }
+    /* 28 Dec: a role may be told several ways at once (WhatsApp and SMS, a call, the alarm). A Site Admin is a person with that grant.
+       A person with no verified phone cannot get WhatsApp or SMS: they are told in the app instead */
+    if (window.V7UC) { const UC = window.V7UC; const fl = UC.flags(band); const seen = new Set(); const put = (p, how) => { const k = p.name + '|' + how; if (seen.has(k)) return; seen.add(k); add(p, how); };
+      const of = (t) => ppl.filter((p) => (t.keys || [t.key]).includes(p.role) || (t.grants || []).includes(p.grant));
+      UC.told(band, 'now').forEach((t) => of(t).forEach((p) => { const ok = p.phone && p.phone.verified;
+        put(p, t.how === 'call' ? 'phone call' : t.how === 'whatsapp' ? channelOf(p) : t.how === 'sms' ? (ok ? 'SMS' : 'in the app') : t.how === 'alarm' ? 'full-screen alarm' : t.how === 'email' ? (fl.digest ? 'morning email' : 'email') : 'in the app'); }));
+      if (fl.hooter) out.push({ who: 'Plant hooter', role: '', how: 'hooter', at }); return out; }
     if (band === 'emergency') { [...by('l1'), ...by('l3'), ...by('l4')].forEach((p) => { add(p, 'phone call'); add(p, 'full-screen alarm'); }); out.push({ who: 'Plant hooter', role: '', how: 'hooter', at }); return out; }
     if (band === 'major') { [...by('l1'), ...by('l3')].forEach((p) => { add(p, channelOf(p)); add(p, 'full-screen alarm'); }); return out; }
     if (band === 'minor') { by('l1').forEach((p) => add(p, channelOf(p))); by('l3').forEach((p) => add(p, 'in the app')); return out; }
     [...by('l1'), ...by('l3')].forEach((p) => { add(p, 'in the app'); add(p, 'morning email'); }); return out;
   }
   /* v7: the "who was told" line is built from the told list itself (never a fixed sentence per band) */
-  const HOW_ORDER = ['phone call', 'WhatsApp', 'SMS', 'full-screen alarm', 'in the app', 'morning email', 'hooter'];
+  const HOW_ORDER = ['phone call', 'WhatsApp', 'SMS', 'full-screen alarm', 'in the app', 'email', 'morning email', 'hooter'];
   const joinAnd = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   function toldText(iss) {
     const told = iss.told || [];
@@ -2253,7 +2259,7 @@ window.V7 = (function () {
   const api = {
     boot, reset, persist,
     now, fmt, fmtDay, fmtDate, fmtTime, fmtDur, advance,
-    plants, plant, state, trialStart, tellList, withPlant, equipment, eq, sensors, readings, alerts, alert, schedules, people, addSamplePeople,
+    plants, plant, state, trialStart, tellList, toldText, withPlant, equipment, eq, sensors, readings, alerts, alert, schedules, people, addSamplePeople,
     series, latest, replay, previewLimits, trialStats, isNoisy,
     alertState, setAlertState,
     limitsOf, dirs: dirsOf, libLimits, libNewAlertName: newAlertName, sourceOf, setLimits, setAlertTiming, setCadence, setTier,

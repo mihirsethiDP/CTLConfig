@@ -25,7 +25,13 @@
   /* who an issue at this severity reaches on a Live plant (the engine's own rule) */
   function toldFor(key, b) {
     /* v7/11: who is told when it opens is set in the User Center */
-    if (W.V7UC) { const UC = W.V7UC; const fl = UC.flags(b); const HOWS = { call: 'by phone call', whatsapp: 'channel', app: 'in the app', email: 'by email' }; const out = UC.told(b, 'now').map((t) => (['l1', 'l3', 'l4'].includes(t.key) ? who(key, t.key, HOWS[t.how]) : `<b>${esc(t.name)}</b> ${t.how === 'whatsapp' ? 'on WhatsApp' : HOWS[t.how]}`)); if (fl.alarm) out.push('a full-screen alarm for each'); if (fl.hooter) out.push('the plant hooter'); if (fl.digest) out.push('the morning email'); return out.length ? out : ['nobody']; }
+    /* 28 Dec: a role may be told several ways at once; each role is one item, with every way it is told */
+    if (W.V7UC) { const UC = W.V7UC; const fl = UC.flags(b); const HOWS = { call: 'by phone call', sms: 'by SMS', alarm: 'with a full-screen alarm', app: 'in the app', email: fl.digest ? 'in the morning email' : 'by email' };
+      const roles = []; UC.told(b, 'now').forEach((t) => { let g = roles.find((x) => x.role === t.role); if (!g) roles.push(g = { role: t.role, key: t.key, name: t.name, hows: [] }); g.hows.push(t.how); });
+      const out = roles.map((g) => { const wa = g.hows.includes('whatsapp'); const rest = g.hows.filter((h) => h !== 'whatsapp').map((h) => HOWS[h]);
+        if (['l1', 'l3', 'l4'].includes(g.key)) { const first = wa ? 'channel' : rest.shift(); return who(key, g.key, first) + (rest.length ? ', ' + rest.map(esc).join(', ') : ''); }
+        return `<b>${esc(g.name)}</b> ${[wa ? 'on WhatsApp' : ''].concat(rest).filter(Boolean).map(esc).join(', ')}`; });
+      if (fl.hooter) out.push('the plant hooter'); return out.length ? out : ['nobody']; }
     if (b === 'emergency') return [who(key, 'l1', 'by phone call'), who(key, 'l3', 'by phone call'), who(key, 'l4', 'by phone call'), 'a full-screen alarm for each, and the plant hooter'];
     if (b === 'major') return [who(key, 'l1', 'channel'), who(key, 'l3', 'channel'), 'a full-screen alarm for each'];
     if (b === 'minor') return [who(key, 'l1', 'channel'), who(key, 'l3', 'in the app')];
