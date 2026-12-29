@@ -667,6 +667,52 @@ const readMsg = (id, panel, lang) => { const m = g.V8MSG.get(id); const src = St
     check('words', 'no translation is in the wrong script, and none carries an em dash', off.length === 0, off.slice(0, 4).join(' | ')); }
   else check('words', 'without user/content-lang.js the library\'s text stays in English and is marked (the file is missing)', true); }
 
+/* ── v8: Lead sign-off, on a step of a task or on the whole task ── */
+{
+  const M = U.vmOf('manesar'); const PM = U.presets(M); const t = M.signTask; const f = t && t.flow; const k = f ? f.steps.findIndex((s) => s.approve) : -1;
+  check('sign-off', 'a plant has a task with a sign-off in the middle of its steps, and it is due today', !!t && !!t.today && k > 0 && k < f.steps.length - 1 && f.steps[f.steps.length - 1].approve, t ? `${t.name} step ${k + 1} of ${f.steps.length}` : 'none');
+  const as = (I, role, stack) => { const s = I.S; s.role = role; s.stack = stack; I.set(s); return I.html(); };
+  const fill = (R, s) => { if (s.photo) R.photo[s.id] = true; if (s.type === 'reading') R.val[s.id] = '0.4'; if (s.type === 'wait') R.wait[s.id] = true; if (s.type === 'question') R.ans[s.id] = 'Yes'; };
+  const I = mount(U.state({ plant: 'manesar', access: ['manesar'], role: 'op', stack: [['tasks'], ['task', t.id]] })); const R = () => I.S.by.manesar.tr[t.id];
+  const pre = I.html(); check('sign-off', 'before starting, the steps say which need the Lead\'s sign-off', count(pre, /us-ty-so/g) === f.steps.filter((s) => s.approve).length && /Lead sign-off/.test(text(pre)));
+  I.act('t-start'); for (let i = 0; i < k; i++) { fill(R(), f.steps[i]); I.act('next'); }
+  const atS = I.html(); check('sign-off', 'the step says it needs the Lead, and its button sends it for sign-off', R().i === k && /This step needs the Lead’s sign-off/.test(text(atS)) && />Send for sign-off</.test(atS) && !/>Next</.test(atS), text(atS).slice(0, 200));
+  fill(R(), f.steps[k]); I.act('next'); const w = I.html();
+  check('sign-off', 'sent: the task is paused for the Operator, who reads where it goes on from', !!R().sign && R().i === k && !R().fin && /Waiting for the Lead’s sign-off/.test(text(w)) && new RegExp(`Step ${k + 1} is done\\. You carry on from step ${k + 2} once the Lead signs it off\\.`).test(text(w)) && !/data-act="next"/.test(w) && !/data-act="so-ok"/.test(w), text(w).slice(0, 300));
+  I.act('so-ok'); check('sign-off', 'an Operator cannot sign off', !!R().sign);
+  const list = as(I, 'op', [['tasks']]); check('sign-off', 'in the Operator\'s list it sits under "Waiting for the Lead\'s sign-off", not under late or due', /Waiting for the Lead’s sign-off · 1/.test(text(list)) && /Waiting for sign-off/.test(text(list)));
+  const home = as(I, 'op', [['home']]); const brief = (home.match(/<section class="us-brief[\s\S]*?<\/section>/) || [''])[0];
+  check('sign-off', 'the Operator is not told to do first a task that waits for the Lead', !brief.includes(`data-id="${t.id}"`), text(brief).slice(0, 160));
+  const lh = as(I, 'lead', [['home']]); check('sign-off', 'the Lead\'s home lists what waits for their sign-off', /Waiting for your sign-off · 1/.test(text(lh)) && lh.includes(`data-act="task" data-id="${t.id}"`), text(lh).slice(0, 300));
+  const lo = as(I, 'lead', [['home'], ['task', t.id]]);
+  check('sign-off', 'the Lead reads what was done and has two answers', new RegExp(`The Operator finished step ${k + 1} of ${f.steps.length}\\.`).test(text(lo)) && /data-act="so-ok"/.test(lo) && /data-act="so-back"/.test(lo) && text(lo).includes(f.steps[k].text.slice(0, 20)) && (!f.steps[k].photo || /With a photo/.test(text(lo))), text(lo).slice(0, 300));
+  I.act('so-back'); const lb = I.html(); const ob = as(I, 'op', [['tasks'], ['task', t.id]]);
+  check('sign-off', 'sent back: the Lead reads that it went back, and the Operator has that step again with the reason why', !R().sign && R().i === k && !R().done[f.steps[k].id] && /Sent back to the Operator\./.test(text(lb)) && /The Lead sent this step back\. Do it again\./.test(text(ob)) && />Send for sign-off</.test(ob), text(ob).slice(0, 240));
+  I.act('next'); as(I, 'lead', [['home'], ['task', t.id]]); I.act('so-ok'); const la = I.html(); const oa = as(I, 'op', [['tasks'], ['task', t.id]]);
+  check('sign-off', 'signed off: the Operator carries on from the next step and is told so', !R().sign && R().i === k + 1 && R().signed[f.steps[k].id] === true && new RegExp(`Signed off\\. The Operator carries on from step ${k + 2}\\.`).test(text(la)) && new RegExp(`The Lead signed off step ${k + 1}\\.`).test(text(oa)) && new RegExp(`Step ${k + 2} of ${f.steps.length}`).test(text(oa)), text(oa).slice(0, 240));
+  I.act('prev'); I.act('next'); check('sign-off', 'a step already signed off is not sent again', !R().sign && R().i === k + 1);
+  for (let i = k + 1; i < f.steps.length - 1; i++) { fill(R(), f.steps[i]); I.act('next'); }
+  const last = I.html(); fill(R(), f.steps[f.steps.length - 1]); I.act('next'); const lw = I.html();
+  check('sign-off', 'a sign-off on the last step: the task is not done until the Lead signs', R().i === f.steps.length - 1 && />Send for sign-off</.test(last) && !!R().sign && !R().fin && /The task is done once the Lead signs it off\./.test(text(lw)) && !/You carry on from step/.test(text(lw)), text(lw).slice(0, 240));
+  as(I, 'senior', [['home'], ['task', t.id]]); I.act('so-ok'); const dn = I.html(); const od = as(I, 'op', [['tasks'], ['task', t.id]]);
+  check('sign-off', 'a Senior Lead can sign too, and then the task is done and says who signed', R().fin && !R().sign && /Task done/.test(text(dn)) && /Signed off by the Lead/.test(text(od)), text(od).slice(0, 200));
+  /* a Lead who does the task signs by doing it */
+  { const J = mount(U.state({ plant: 'manesar', access: ['manesar'], role: 'lead', stack: [['home'], ['task', t.id]] })); J.act('t-start'); const RJ = () => J.S.by.manesar.tr[t.id]; let paused = false; f.steps.forEach((s) => { fill(RJ(), s); J.act('next'); if (RJ().sign) paused = true; });
+    check('sign-off', 'a Lead who does the task is never made to wait for a sign-off', !paused && RJ().fin && !/Send for sign-off/.test(J.html())); }
+  /* the whole task */
+  { const d = M.demoTask; const was = d.signoff; d.signoff = true; const fd = d.flow; const J = mount(U.state({ plant: 'manesar', access: ['manesar'], role: 'op', stack: [['tasks'], ['task', d.id]] })); const RJ = () => J.S.by.manesar.tr[d.id];
+    const p0 = J.html(); J.act('t-start'); fd.steps.forEach((s, i) => { fill(RJ(), s); if (i < fd.steps.length - 1) J.act('next'); }); const lastH = J.html(); J.act('next'); const wh = J.html();
+    check('sign-off', 'a task that needs it whole: after the last step it goes to the Lead, and it is not done', fd.steps.every((s) => !s.approve) && /The task is done once the Lead signs it off\./.test(text(p0)) && />Send for sign-off</.test(lastH) && !!RJ().sign && RJ().sign.whole && !RJ().fin && /Waiting for the Lead’s sign-off/.test(text(wh)), text(wh).slice(0, 200));
+    const lv = as(J, 'lead', [['home'], ['task', d.id]]); J.act('so-back'); const ov = as(J, 'op', [['tasks'], ['task', d.id]]);
+    check('sign-off', 'the whole task sent back: the Operator is on its last step again', /The Operator finished the task\./.test(text(lv)) && !RJ().sign && !RJ().fin && RJ().i === fd.steps.length - 1 && /The Lead sent the task back\. Check it, then finish it again\./.test(text(ov)), text(ov).slice(0, 200));
+    J.act('next'); as(J, 'lead', [['home'], ['task', d.id]]); J.act('so-ok'); check('sign-off', 'the whole task signed off: done', RJ().fin && !RJ().sign && /Task done/.test(text(J.html())));
+    d.signoff = was; }
+  /* in the reader's language, and in the review frames */
+  { const s = PM.signWait(); s.lang = 'hi'; const h = text(mount(s).html()); check('sign-off', 'the wait is said in the reader\'s language', /लीड की मंज़ूरी का इंतज़ार है/.test(h) && !/Waiting for the Lead|You carry on/.test(h), h.slice(0, 200)); }
+  const fr = ['signStep', 'signWait', 'signList', 'signLead', 'signLeadOpen', 'signOn', 'signBack'];
+  check('sign-off', 'the review page has its frames', fr.every((x) => typeof PM[x] === 'function' && mount(PM[x]()).html().length > 500) && /Waiting for your sign-off/.test(text(mount(PM.signLead()).html())) && /data-act="so-ok"/.test(mount(PM.signLeadOpen()).html()) && /The Lead sent this step back/.test(text(mount(PM.signBack()).html())) && /The Lead signed off step/.test(text(mount(PM.signOn()).html())));
+}
+
 const failed = results.filter((x) => !x).length;
 console.log(`user screens: ${results.length - failed}/${results.length} checks pass`);
 process.exit(failed ? 1 : 0);

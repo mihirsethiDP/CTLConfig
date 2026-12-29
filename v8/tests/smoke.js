@@ -507,7 +507,15 @@ if (V7 && !ARGS.only) {
 
     // links that used to be buttons with a message, and words v8 took out
     const setup = call(() => V7.plants(), []).filter((p) => p.state !== 'live').map((p) => p.key);
-    setup.forEach((k) => { const h = page('p/' + k); if (/User Center/.test(text(h))) v8(`#/p/${k}: the User Center controls go to its People view`, /href="#\/users\?view=people"/.test(h) && !/href="#\/users"/.test(h)); });
+    setup.forEach((k) => { const h = page('p/' + k); if (/User Center/.test(text(h))) v8(`#/p/${k}: the User Center controls go to its People view`, /href="#\/users\?view=people[&"]/.test(h) && !/href="#\/users"/.test(h)); });
+    /* v8: Lead sign-off, on a step or on the whole task */
+    { const fl = text(page('flows/f_cip')); v8('#/flows/f_cip: the steps that need the Lead say so', (fl.match(/Lead sign-off/g) || []).length === 2, fl.slice(0, 200));
+      const lk = live.find((k) => call(() => V7.task(k, 's_mbr_cip'), null));
+      if (lk) { const tp = text(page('p/' + lk + '/task/s_mbr_cip')); v8('a task page says where the Lead signs off, and shows no wait until one is asked', /Lead sign-off\s*On step 2 and 7 of 7/.test(tp) && !/Waiting for the Lead/.test(tp), tp.slice(0, 300)); }
+      const dy = text(page('users?view=day')); v8('#/users?view=day: work that waits for a sign-off is not chased with the Operator', /waits for the Lead\'s sign-off is not chased with the Operator/.test(dy), ''); }
+    { const h = page('users?view=people'); const s = text(h); const ks = call(() => V7.plants(), []).map((p) => p.key);
+      v8('#/users?view=people: every plant has its people with role, way and language, and a person can be added and changed', ks.every((k) => h.includes('data-act="uc:pp-edit" data-plant="' + k + '"')) && /Add a person/.test(s) && /Language/.test(s) && /Reached/.test(s) && !/only lists/.test(s) && call(() => V7.people(ks[0]), []).every((p) => h.includes('data-id="' + p.id + '"')), s.slice(0, 200));
+      const f = page('users?view=people&plant=' + ks[ks.length - 1]); v8('#/users?view=people&plant=…: the plant asked for comes first', new RegExp('pp-card is-focus').test(f) && f.indexOf('is-focus') < f.indexOf('data-plant="' + ks[0] + '"'), ''); }
     if (live.length) { const s = text(page(`p/${live[0]}/task/no-such-task`)); v8('a task that is not there: no word of the story', /sample plants start again/.test(s) && !/\bstory\b/.test(s), s.slice(0, 300)); }
     ['library', 'library?lib=process', 'library?lib=plant', 'library?lib=causes'].forEach((p) => { const h = page(p); const m = /<p class="pg-sub[^"]*">([\s\S]*?)<\/p>/.exec(h); const s = text(h);
       v8(`#/${p}: the lead names what its tabs hold`, !/\b(Two|Three) libraries\b/.test(s) && /equipment types, \d+ unit-process types/.test(s) && (!/>Flows</.test(h) && !/Flows/.test(s) || /and the flows\./.test(s)), m ? text(m[1]) : s.slice(0, 200)); });

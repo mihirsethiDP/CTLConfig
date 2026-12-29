@@ -69,6 +69,26 @@ button.mb-btn:hover { background: #f2f8ff; }
 .uc-m-sms { margin-top: 6px; }
 .uc-m-sms > summary { cursor: pointer; font-size: 12.5px; color: var(--link, #0b6bcb); }
 .uc-m-sms .mb { margin-top: 6px; }
+/* People: a plant's people, and the window that adds or changes one */
+.pp-tbl { width: 100%; } .pp-tbl th, .pp-tbl td { text-align: left; }
+.pp-tbl th[scope="row"] { font-weight: 600; }
+.pp-tbl .pp-act { text-align: right; white-space: nowrap; }
+.pp-card.is-focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pp-adm { margin: 8px 0 14px; align-items: flex-start; }
+.pp-adm .pp-sub { display: block; font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+.pp-box { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--bg-2, transparent); }
+.pp-h { margin: 0 0 6px; font-weight: 600; font-size: 13px; }
+.pp-told { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.pp-told li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.pp-told .pp-day { font-weight: 600; }
+.modal .pp-rm { margin-right: auto; color: var(--danger, #b42318); }
+/* Lead sign-off: on a step or on the whole task */
+.fl-so { margin: 10px 0 0; font-size: 13px; color: var(--ink-2); }
+.fl-so-e { display: flex; gap: 10px; align-items: flex-start; grid-column: 1 / -1; }
+.fl-so-e input { width: 18px; height: 18px; flex: none; margin-top: 2px; accent-color: var(--accent); }
+.fl-so-h { display: block; font-size: 12px; color: var(--ink-3); font-weight: 400; }
+.wk-sign { border-left: 3px solid var(--warn, #b54708); }
+.wk-sign .card-f .muted { margin-left: 8px; }
 .uc-gap { margin: 8px 0 0; font-size: 13px; }
 .t8-step.is-missed { border-left-color: #e2b23a; }
 .t8-miss { margin: 4px 0 0; font-size: 13px; line-height: 1.45; }

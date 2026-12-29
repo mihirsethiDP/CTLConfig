@@ -1,5 +1,5 @@
 /* v8 · uc711.js: the User Center: who is told, how, and when. Set once, for every plant.
-   The product's User Center owns people and how each is reached. This file is the part the configuration needs a home for.
+   Who is told, how and when, by role; and a plant's people: who, role, how each is reached, the language of their messages.
      · ISSUES, by role and by severity: the notification table of 28 Dec, cell for cell, with one change made that day (a Senior
        Lead is also told when a Major or a Minor opens). Severity is Caution, Minor or Major; Emergency is a class of its own: a Major
        issue from an alert marked Emergency. Four moments: it opens · nobody has started it · it is overdue · it is twice overdue.
@@ -183,6 +183,7 @@
       + `<tbody>${T.DAY_ROLES.map((r) => `<tr><th scope="row">${esc(r.name)}</th>${T.SLOTS.map((s) => `<td data-label="${esc(T.SLOT_LABEL[s])}">${sel(r, s)}<span class="uc-day-w">${esc(T.dayWhat(r.id, s))}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     const rules = '<ul class="uc-rules"><li><b>An Operator gets two messages a day at most about routine work</b>, however many jobs fall due, plus one for each task a reading raises. Jobs in one place that come round together are one visit, and the day\'s visits are one message.</li>'
       + '<li><b>Late</b> means not done a fifth of its interval after it was due, and never more than 7 days: a daily round after about 5 hours, a weekly one after a day and a half, a monthly one after 6 days. <b>Twice late</b> is twice that, and at least a day after the Lead was told.</li>'
+      + '<li><b>Work that waits for the Lead\'s sign-off is not chased with the Operator.</b> A place whose open work all waits for a sign-off is left out of the morning message and the afternoon check. It is still open work, so it can become late, and then the Lead is the one told.</li>'
       + '<li><b>A Lead is told once about a place</b>, when its work has become late, and never before an Operator has had it in a morning message. A Senior Lead is told once, when it has become twice late. Nothing about routine work repeats.</li>'
       + '<li><b>A time changed here</b> applies from the next day.</li>'
       + '<li><b>Work a reading raises</b> is told to the Operator at once, on its own, and then sits in the day\'s list like any other.</li>'
@@ -205,19 +206,41 @@
       + `<p class="uc-foot muted small">${lang === 'en' ? '' : 'This translation is a first draft: it needs a native reader before it is submitted. '}Every WhatsApp message here is a Utility template: it is about the reader's own plant, says what happened and what to do, and carries nothing else. Emails are in English for now.</p></div>`;
   }
   /* ── people ───────────────────────────────────────────────────────────────────────────────────────────── */
-  function peoplePanel() {
-    const v = V(); const cards = arr(safeCall(() => v.plants(), [])).map((p) => { const ppl = arr(safeCall(() => v.people(p.key), [])); const gap = TL() ? arr(safeCall(() => TL().nobody(p.key), [])) : [];
-      return U.card({ title: p.name, sub: ppl.length ? `${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}` : 'Nobody is assigned yet', body: (ppl.length ? `<ul class="p7-lines">${ppl.map((x) => `<li><b>${esc(x.name)}</b> · ${esc(x.roleLabel || x.role)}${x.grant && arr((ROLES.find((r) => r.id === 'siteadmin') || {}).grants).includes(x.grant) ? ', and Site Admin' : ''} <span class="muted">(${x.reachable ? esc(x.channel) : 'no verified phone: in the app only'})</span></li>`).join('')}</ul>` : '') + (gap.length ? `<p class="uc-gap">${chip('Reaches nobody here', { tone: 'warn' })} ${esc(gap.map((g) => `no ${g.role}`).join(', '))}. ${gap.reduce((n, g) => n + g.cells.length, 0)} moments tell nobody at this plant.</p>` : ''), actions: [btn('What they were sent', { href: '#/p/' + encodeURIComponent(p.key) + '/messages', kind: 'ghost', small: true })], cls: 'p7-compact' }); }).join('');
-    return `<div class="uc-cls"><p class="uc-lead">Who is assigned to each plant and how each is reached. People are added in the product's User Center; this prototype only lists them. A person told on WhatsApp or by SMS who has no verified phone is told in the app instead.</p><div class="p7-cards">${cards}</div></div>`;
+  /* ── v8: People. A plant's people are kept here: who, role, how each is reached, the language of their messages ── */
+  const P_ROLES = [['l1', 'Operator'], ['l3', 'Lead'], ['l4', 'Senior Lead'], ['regular', 'Client viewer']];
+  const P_WAYS = [['whatsapp', 'WhatsApp', 'On WhatsApp'], ['sms', 'SMS', 'By SMS'], ['app', 'In the app only', 'In the app only']];
+  const P_LANGS = [['en', 'English'], ['hi', 'Hindi'], ['mr', 'Marathi'], ['ta', 'Tamil']];
+  const pLabel = (set, id) => (set.find((x) => x[0] === id) || [])[1] || id;
+  const isAdmin = (x) => !!x && arr((ROLES.find((r) => r.id === 'siteadmin') || {}).grants).includes(x.grant);
+  /* what a person is told follows from the role: one line for each severity, and one for routine work */
+  function toldBy(roleKey, admin) {
+    const ids = ROLES.filter((r) => arr(r.keys).includes(roleKey)).map((r) => r.id); if (admin && roleKey !== 'regular') ids.push('siteadmin'); if (!ids.length) return '';
+    const lines = ['emergency', 'major', 'minor', 'caution'].map((c) => { const ru = rule(c);
+      const ms = STEPS.map((st) => { const ways = []; ids.forEach((id) => list(ru[id][st]).forEach((w) => { if (!ways.includes(w)) ways.push(w); })); return ways.length ? `${glanceLabel(c, st)}: ${cellText(ways.join('+'), false)}` : null; }).filter(Boolean);
+      return `<li>${badge(c)} <span>${ms.length ? esc(ms.join(' · ')) : '<span class="muted">Not told</span>'}</span></li>`; });
+    const T = TL(); const dr = T && arr(T.DAY_ROLES).find((r) => r.key === roleKey); let day = '';
+    if (T && dr) { const ru = T.dayRule()[dr.id] || {}; const on = arr(T.SLOTS).filter((s) => ru[s] && ru[s] !== 'none' && !(dr.id === 'senior' && s === 'afternoon')).map((s) => `${T.SLOT_LABEL[s]}: ${ru[s] === 'app' ? 'in the app' : 'WhatsApp or SMS'}`); day = `<li><b class="pp-day">Routine work</b> <span>${on.length ? esc(on.join(' · ')) : '<span class="muted">Not told</span>'}</span></li>`; }
+    return `<ul class="pp-told">${lines.join('')}${day}</ul>`;
   }
+  const toldNote = (roleKey, admin) => `<p class="pp-h">What ${esc(pLabel(P_ROLES, roleKey) === 'Operator' ? 'an' : 'a')} ${esc(pLabel(P_ROLES, roleKey))}${admin && roleKey !== 'regular' ? ' who is also a Site Admin' : ''} is told</p>${toldBy(roleKey, admin)}<p class="muted small">Set by role, for every plant: change it under <a href="#/users">Issues</a> and <a href="#/users?view=day">The day's work</a>. Where the role is told on WhatsApp or SMS, this person gets it the way chosen above.</p>`;
+  function peoplePanel(focus) {
+    const v = V(); let plants = arr(safeCall(() => v.plants(), [])); if (focus && plants.some((p) => p.key === focus)) plants = plants.filter((p) => p.key === focus).concat(plants.filter((p) => p.key !== focus));
+    const row = (key, x) => `<tr><th scope="row">${esc(x.name)}${x.sample ? ` ${chip('Sample', { tone: 'muted', title: 'Added to stand in for a real person. Change the name, or take them off' })}` : ''}</th><td data-label="Role">${esc(x.roleLabel || x.role)}${isAdmin(x) ? ', and Site Admin' : ''}</td><td data-label="Reached">${esc((P_WAYS.find((w) => w[0] === x.way) || P_WAYS[2])[2])}</td><td data-label="Language">${esc(pLabel(P_LANGS, x.lang))}</td><td class="pp-act">${btn('Change', { act: 'uc:pp-edit', data: { plant: key, id: x.id }, small: true, kind: 'ghost', title: `Change ${x.name}` })}</td></tr>`;
+    const cards = plants.map((p) => { const ppl = arr(safeCall(() => v.people(p.key), [])); const gap = TL() ? arr(safeCall(() => TL().nobody(p.key), [])) : [];
+      const tbl = ppl.length ? `<div class="tbl-wrap"><table class="tbl pp-tbl"><thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Reached</th><th scope="col">Language</th><th scope="col"><span class="sr-only">Change</span></th></tr></thead><tbody>${ppl.map((x) => row(p.key, x)).join('')}</tbody></table></div>` : '<p class="ov-none">Nobody yet. A plant needs an Operator and a Lead who can be reached before it can go Live.</p>';
+      return U.card({ title: p.name, sub: ppl.length ? `${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}` : 'Nobody is assigned yet', body: tbl + (gap.length ? `<p class="uc-gap">${chip('Reaches nobody here', { tone: 'warn' })} ${esc(gap.map((g) => `no ${g.role}`).join(', '))}. ${gap.reduce((n, g) => n + g.cells.length, 0)} moments tell nobody at this plant.</p>` : ''),
+        actions: [btn('Add a person', { act: 'uc:pp-edit', data: { plant: p.key }, kind: 'secondary', small: true }), btn('What they were sent', { href: '#/p/' + encodeURIComponent(p.key) + '/messages', kind: 'ghost', small: true })], cls: 'p7-compact pp-card' + (p.key === focus ? ' is-focus' : '') }); }).join('');
+    return `<div class="uc-cls"><p class="uc-lead">Who is at each plant, how each is reached and the language of their messages. What a person is told follows from their role, so it is set once under Issues and The day's work, and a person only needs a role here.</p><div class="p7-cards pp-cards">${cards}</div></div>`;
+  }
+  W.V7UC.toldBy = toldBy;
   const VIEWS = [['issues', 'Issues'], ['day', 'The day\'s work'], ['messages', 'Messages'], ['people', 'People']];
   function page(params) {
     const q = (params && params._q) || {}; const cls = CLASSES.includes(q.sev) ? q.sev : 'major'; const view = VIEWS.some((x) => x[0] === q.view) ? q.view : 'issues';
     const lang = MS() && MS().LANGS.some((l) => l[0] === q.lang) ? q.lang : 'en';
     const kinds = `<div class="uc-kind">${U.filters(VIEWS.map(([id, label]) => ({ label, href: id === 'issues' ? '#/users?sev=' + cls : '#/users?view=' + id, on: id === view })))}</div>`;
     const tabs = U.filters(CLASSES.map((c) => ({ label: LABEL[c], href: '#/users?sev=' + c, on: c === cls })));
-    const SUB = { issues: 'Who is told about an issue, how, and when. By role and by severity.', day: 'What a person is sent about routine work, and when.', messages: 'What each message says.', people: 'Who is at each plant.' };
-    const inner = view === 'day' ? dayPanel() : view === 'messages' ? msgPanel(lang) : view === 'people' ? peoplePanel()
+    const SUB = { issues: 'Who is told about an issue, how, and when. By role and by severity.', day: 'What a person is sent about routine work, and when.', messages: 'What each message says.', people: 'Who is at each plant, how each is reached, and in which language.' };
+    const inner = view === 'day' ? dayPanel() : view === 'messages' ? msgPanel(lang) : view === 'people' ? peoplePanel(q.plant || null)
       : `<h3 class="uc-sub uc-sub-1">Who is told, at a glance</h3>${glance()}<h3 class="uc-sub">Change one severity</h3>` + tabs + `<div class="uc-cls"><p class="uc-lead">${badge(cls)} ${esc(LEAD[cls])}</p>`
         + table(cls) + flagsHtml(cls)
         + `<h3 class="uc-sub">What this reads as</h3>${reads(cls)}`
@@ -254,5 +277,34 @@
   U.on('uc:day', (el) => say(TL().setDay(el.getAttribute('data-role'), el.getAttribute('data-slot'), el.value), 'Saved. Every plant has it now.'));
   U.on('uc:daytime', (el) => say(TL().setDayTime(el.getAttribute('data-slot'), el.value), 'Saved. Every plant has it now.'));
   U.on('uc:dayreset', () => say(TL().resetDay(), 'The day\'s work: back to the starting set.'));
+  /* v8: a person of a plant, added or changed in a small window */
+  let PE = null;
+  const ppVals = () => { const g = (id) => document.getElementById(id); const way = document.querySelector('input[name="pp-way"]:checked'); return { name: g('pp-name') ? g('pp-name').value : '', role: g('pp-role') ? g('pp-role').value : 'l1', admin: !!(g('pp-admin') && g('pp-admin').checked), way: way ? way.value : 'whatsapp', lang: g('pp-lang') ? g('pp-lang').value : 'en' }; };
+  U.on('uc:pp-edit', (el) => {
+    const key = el.getAttribute('data-plant'); const id = el.getAttribute('data-id') || null; const v = V(); const pl = arr(safeCall(() => v.plants(), [])).find((p) => p.key === key); if (!pl) return false;
+    const cur = id ? arr(safeCall(() => v.people(key), [])).find((x) => x.id === id) : null; if (id && !cur) return false; PE = { key, id, name: cur ? cur.name : null, plant: pl.name };
+    const x = cur || { name: '', role: 'l1', way: 'whatsapp', lang: 'en' }; const adm = isAdmin(cur);
+    const body = U.field({ label: 'Name', html: `<input type="text" id="pp-name" value="${esc(x.name)}" maxlength="60" autocomplete="off">`, hint: 'As it is written in messages and on an issue.' })
+      + U.field({ label: 'Role', html: `<select id="pp-role" data-act="uc:pp-role">${P_ROLES.map(([k, n]) => `<option value="${k}"${x.role === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>` })
+      + `<label class="uc-ch pp-adm"><input type="checkbox" id="pp-admin" data-act="uc:pp-role"${adm ? ' checked' : ''}> <span>Also a Site Admin<span class="pp-sub">Told what the Site Admin row says as well. Not for a Client viewer.</span></span></label>`
+      + U.field({ label: 'Reached', html: `<div class="uc-chs" role="radiogroup" aria-label="Reached">${P_WAYS.map(([k, n]) => `<label class="uc-ch"><input type="radio" name="pp-way" value="${k}"${x.way === k ? ' checked' : ''}> <span>${esc(n)}</span></label>`).join('')}</div>`, hint: 'The phone number and its check are held with the person\'s account. A person reached in the app only gets every message there, with no WhatsApp, SMS or call.' })
+      + U.field({ label: 'Language of their messages', html: `<select id="pp-lang">${P_LANGS.map(([k, n]) => `<option value="${k}"${x.lang === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`, hint: 'WhatsApp, SMS and calls go out in this language. Emails are in English.' })
+      + `<div class="pp-box" id="pp-told">${toldNote(x.role, adm)}</div>`;
+    U.modal({ title: cur ? `${cur.name} · ${pl.name}` : `Add a person to ${pl.name}`, body,
+      foot: (cur ? btn('Take off this plant', { act: 'uc:pp-remove', kind: 'ghost', cls: 'pp-rm' }) : '') + btn('Cancel', { act: 'ui:close', data: { what: 'modal' }, kind: 'ghost' }) + btn(cur ? 'Save' : 'Add', { act: 'uc:pp-save', kind: 'primary' }) });
+    return false;
+  });
+  U.on('uc:pp-role', () => { const box = document.getElementById('pp-told'); const o = ppVals(); const a = document.getElementById('pp-admin'); if (a) { a.disabled = o.role === 'regular'; if (a.disabled) a.checked = false; } if (box) box.innerHTML = toldNote(o.role, o.admin && o.role !== 'regular'); return false; });
+  const gapSaid = (key) => { const gap = TL() ? arr(safeCall(() => TL().nobody(key), [])) : []; return gap.length ? ` This plant now has ${gap.map((g) => `no ${g.role}`).join(' and ')} to tell.` : ''; };
+  U.on('uc:pp-save', () => {
+    if (!PE) return false; const E = PE; const o = ppVals(); const r = V().savePerson(E.key, E.id, o); if (!r.ok) { U.toast(r.error); return false; }
+    PE = null; U.closeModal(true); U.toast(`${E.id ? 'Saved' : 'Added'}. ${o.name.replace(/\s+/g, ' ').trim()}: ${pLabel(P_ROLES, o.role)}${o.admin ? ' and Site Admin' : ''} at ${E.plant}, ${(P_WAYS.find((w) => w[0] === o.way) || P_WAYS[2])[2].toLowerCase().replace('whatsapp', 'WhatsApp').replace('sms', 'SMS')}, in ${pLabel(P_LANGS, o.lang)}.${gapSaid(E.key)}`); return undefined;
+  });
+  U.on('uc:pp-remove', () => {
+    if (!PE || !PE.id) return false; const E = PE;
+    U.confirm({ title: `Take ${E.name} off ${E.plant}?`, body: `${E.name} is told nothing more from this plant, and is no longer offered as the person who started or closed an issue. What they were sent, and what they did, stays on record.`, ok: 'Take off this plant', kind: 'danger',
+      onOk: () => { const r = V().removePerson(E.key, E.id); PE = null; U.toast(r.ok ? `${E.name} is off ${E.plant}.${gapSaid(E.key)}` : r.error); } });
+    return false;
+  });
   U.route('users', page);
 }());

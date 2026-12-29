@@ -96,7 +96,7 @@ window.V7 = (function () {
   if (!C) throw new Error('core7.js needs app.js (window.CTL) loaded first');
 
   /* ── constants ─────────────────────────────────────────────────────────────────────────────── */
-  const OVERLAY = 'ctl8.overlay.v1', OVERLAY_V = 1, STORY = 'v77-story-1';   /* v7: story 5 = trial firings kept as records; story 4 = condition-based work is a task that a line on an equipment alert raises at the plant; story 2 = AT-2 DO back by 09:55, its diagnosis started at 07:50; story 3 = every seeded issue in Activity, an open issue's Lowest/Highest kept per poll, never-done work's new interval kept from the change date; an older saved story reseeds */
+  const OVERLAY = 'ctl8.overlay.v1', OVERLAY_V = 2, STORY = 'v77-story-1';   /* v7: story 5 = trial firings kept as records; story 4 = condition-based work is a task that a line on an equipment alert raises at the plant; story 2 = AT-2 DO back by 09:55, its diagnosis started at 07:50; story 3 = every seeded issue in Activity, an open issue's Lowest/Highest kept per poll, never-done work's new interval kept from the change date; an older saved story reseeds */
   const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR, POLL = 15 * MIN, IST = 330 * MIN;
   const T = (s) => Date.parse(s + ':00+05:30');                       // 'YYYY-MM-DDTHH:MM' in IST
   const NOW0 = T('2026-10-29T09:00');
@@ -794,10 +794,35 @@ window.V7 = (function () {
     const has = (roles) => d.people.some((p) => roles.includes(p.role) && p.phone && p.phone.verified); let n = 0;
     if (!has(['l1'])) { d.people.push({ id: 'sp_op', name: 'Sample Operator', role: 'l1', phone: { verified: true, channel: 'wa' }, major: 'now', quiet: '22:00–06:00', sample: true }); n++; }
     if (!has(['l3', 'l4'])) { d.people.push({ id: 'sp_lead', name: 'Sample Lead', role: 'l3', grant: 'people', phone: { verified: true, channel: 'wa' }, major: 'now', quiet: '22:00–06:00', sample: true }); n++; }
-    if (n) log(key, `Sample people added to stand in for the User Center: ${n === 2 ? 'an Operator and a Lead' : 'one person'} with a verified phone`, 'config');
+    if (n) log(key, `Sample people added: ${n === 2 ? 'an Operator and a Lead' : 'one person'} with a verified phone. Change them under User Center, People`, 'config');
     touch(); persist(); return { ok: true, count: n };
   }
-  const people = (key) => (dOf(key) ? dOf(key).people.map((p) => ({ id: p.id, name: p.name, role: p.role, roleLabel: ROLE[p.role] || p.role, grant: p.grant || null, phone: p.phone, channel: channelOf(p), reachable: !!(p.phone && p.phone.verified), quiet: p.quiet })) : []);
+  const people = (key) => (dOf(key) ? dOf(key).people.map((p) => ({ id: p.id, name: p.name, role: p.role, roleLabel: ROLE[p.role] || p.role, grant: p.grant || null, phone: p.phone, channel: channelOf(p), reachable: !!(p.phone && p.phone.verified), quiet: p.quiet, lang: PERSON_LANGS.includes(p.lang) ? p.lang : 'en', way: !p.phone || !p.phone.verified ? 'app' : p.phone.channel === 'sms' ? 'sms' : 'whatsapp', sample: !!p.sample })) : []);
+  /* v8: a plant's people are kept in the console: who each is, their role, how they are reached and the language of their messages.
+     What a person is told follows from the role (the User Center's table); these settings say how it reaches that one person.
+     No phone number is kept here: choosing WhatsApp or SMS stands for a phone verified in the product */
+  const PERSON_ROLES = ['l1', 'l3', 'l4', 'regular']; const PERSON_WAYS = ['whatsapp', 'sms', 'app']; const PERSON_LANGS = ['en', 'hi', 'mr', 'ta']; const ADMIN_GRANTS = ['fullsite', 'people'];
+  const WAY_SAID = { whatsapp: 'reached on WhatsApp', sms: 'reached by SMS', app: 'told in the app only' }; const LANG_SAID = { en: 'English', hi: 'Hindi', mr: 'Marathi', ta: 'Tamil' };
+  function savePerson(key, id, x) {
+    const d = dOf(key); if (!d) return { ok: false, error: 'No such plant.' }; d.people = d.people || []; const o = x || {}; const cur = id ? d.people.find((p) => p.id === id) : null; if (id && !cur) return { ok: false, error: 'No such person at this plant.' };
+    const name = String(o.name == null ? (cur ? cur.name : '') : o.name).replace(/\s+/g, ' ').trim(); if (!name) return { ok: false, error: 'Give the person a name.' }; if (name.length > 60) return { ok: false, error: 'Keep the name under 60 characters.' };
+    if (d.people.some((p) => p !== cur && String(p.name).toLowerCase() === name.toLowerCase())) return { ok: false, error: `${name} is already at this plant. A person is told by name, so each name is used once.` };
+    const role = o.role == null ? (cur ? cur.role : null) : o.role; if (!PERSON_ROLES.includes(role)) return { ok: false, error: 'Pick a role: Operator, Lead, Senior Lead or Client viewer.' };
+    const way = o.way == null ? (cur ? (!cur.phone || !cur.phone.verified ? 'app' : cur.phone.channel === 'sms' ? 'sms' : 'whatsapp') : 'whatsapp') : o.way; if (!PERSON_WAYS.includes(way)) return { ok: false, error: 'Pick how the person is reached.' };
+    const lang = o.lang == null ? (cur && PERSON_LANGS.includes(cur.lang) ? cur.lang : 'en') : o.lang; if (!PERSON_LANGS.includes(lang)) return { ok: false, error: 'Pick one of the four languages.' };
+    const wasAdmin = !!(cur && ADMIN_GRANTS.includes(cur.grant)); const admin = o.admin == null ? wasAdmin : !!o.admin; if (admin && role === 'regular') return { ok: false, error: 'A Client viewer cannot be a Site Admin.' };
+    const p = cur || { id: nextId('pp'), major: 'now', quiet: 'off' }; const before = cur ? `${ROLE[cur.role] || cur.role}${wasAdmin ? ' and Site Admin' : ''}, ${WAY_SAID[!cur.phone || !cur.phone.verified ? 'app' : cur.phone.channel === 'sms' ? 'sms' : 'whatsapp']}, reads ${LANG_SAID[PERSON_LANGS.includes(cur.lang) ? cur.lang : 'en']}` : '';
+    const oldName = cur ? cur.name : null; p.name = name; p.role = role; p.lang = lang; p.phone = way === 'app' ? { verified: false, channel: null } : { verified: true, channel: way === 'sms' ? 'sms' : 'wa' };
+    if (admin && !wasAdmin) p.grant = 'fullsite'; else if (!admin && wasAdmin) delete p.grant; delete p.sample;
+    const after = `${ROLE[role] || role}${admin ? ' and Site Admin' : ''}, ${WAY_SAID[way]}, reads ${LANG_SAID[lang]}`;
+    if (!cur) { d.people.push(p); log(key, `Added ${name} to the people of this plant: ${after}`, 'config'); }
+    else if (before !== after || oldName !== name) log(key, `${oldName !== name ? `${oldName} is now ${name}` : name}: ${before === after ? 'the name only' : `${after} (was ${before})`}`, 'config');
+    touch(); persist(); return { ok: true, id: p.id };
+  }
+  function removePerson(key, id) {
+    const d = dOf(key); if (!d) return { ok: false, error: 'No such plant.' }; const i = (d.people || []).findIndex((p) => p.id === id); if (i < 0) return { ok: false, error: 'No such person at this plant.' };
+    const [p] = d.people.splice(i, 1); log(key, `Took ${p.name} (${ROLE[p.role] || p.role}) off the people of this plant. What they were sent stays on record`, 'config'); touch(); persist(); return { ok: true };
+  }
   const reachable = (key, role) => people(key).filter((p) => p.role === role && p.reachable);
 
   /* ── activity ──────────────────────────────────────────────────────────────────────────────── */
@@ -1239,7 +1264,7 @@ window.V7 = (function () {
   function taskView(key, v) {
     const st = taskStateOf(key, v.id); const f = v.flowId ? C.flow(v.flowId) || flowOf(v.flowId) : null;
     const { sc: sc0, ...vv } = v;   /* v7: the raw schedule stays inside core */
-    return { ...vv, visit: visitMap(key).of[v.id] || null, meter: meterProfile(key, sc0) ? meterLeft(key, sc0, st) : null, runHours: sc0 && sc0.meter && (sc0.basis === 'meter' || sc0.basis === 'either') ? runHoursInfo(key, sc0.id) : null, due: st.due, lastDone: st.lastDone, status: st.status, statusLabel: LABELS.taskStatus[st.status], overdue: st.status !== 'waiting' && st.status !== 'armed' && st.due != null && now() > st.due + (v.kind === 'line' ? 24 : lateSpanH(v.intervalH)) * HOUR, lateAt: st.due != null && st.status !== 'waiting' && st.status !== 'armed' ? st.due + (v.kind === 'line' ? 24 : lateSpanH(v.intervalH)) * HOUR : null, raisedAt: st.raisedAt || null, raisedBy: st.raisedBy || null, done: (st.done || []).slice(), steps: f ? f.steps.map((x) => ({ id: x.id, type: x.type, text: x.text, link: x.link || null, links: x.links || null })) : [], history: (st.history || []).slice(), startedAt: st.startedAt || null };
+    return { ...vv, visit: visitMap(key).of[v.id] || null, meter: meterProfile(key, sc0) ? meterLeft(key, sc0, st) : null, runHours: sc0 && sc0.meter && (sc0.basis === 'meter' || sc0.basis === 'either') ? runHoursInfo(key, sc0.id) : null, due: st.due, lastDone: st.lastDone, status: st.status, statusLabel: st.sign ? 'Waiting for the Lead' : LABELS.taskStatus[st.status], signoff: !!((f && f.signoff) || (sc0 && sc0.verify)), sign: st.sign ? { ...st.sign } : null, signed: (st.signed || []).slice(), back: st.back ? { ...st.back } : null, signLog: (st.signLog || []).slice(), overdue: st.status !== 'waiting' && st.status !== 'armed' && st.due != null && now() > st.due + (v.kind === 'line' ? 24 : lateSpanH(v.intervalH)) * HOUR, lateAt: st.due != null && st.status !== 'waiting' && st.status !== 'armed' ? st.due + (v.kind === 'line' ? 24 : lateSpanH(v.intervalH)) * HOUR : null, raisedAt: st.raisedAt || null, raisedBy: st.raisedBy || null, done: (st.done || []).slice(), steps: f ? f.steps.map((x) => ({ id: x.id, type: x.type, text: x.text, link: x.link || null, links: x.links || null, approve: !!x.approve })) : [], history: (st.history || []).slice(), startedAt: st.startedAt || null };
   }
   /* v7/9: a task that exists at this plant only. The library is not changed, and no other plant is offered it.
      It is a task like any other: it starts at go live (at once at a live plant), and a work level never trims it. */
@@ -1275,15 +1300,54 @@ window.V7 = (function () {
   const taskGroups = (key) => tasks(key).filter((t) => t.kind === 'group');
   const tasksPerDay = (key, opts) => buildTasks(key).reduce((n, v) => n + (opts && opts.each ? Math.max(1, v.eqIds.length) : 1) * v.perDay, 0);
   function startTask(key, id) { const v = task(key, id); if (!v) return { ok: false, error: 'No such task.' }; const P = PS(key); if (P.state !== 'live') return { ok: false, error: 'Tasks start when the plant goes live.' }; const st = P.tasks[v.id] || (P.tasks[v.id] = { due: now(), lastDone: null, status: 'due', done: [], history: [] }); st.status = 'doing'; st.startedAt = now(); touch(); persist(); return { ok: true, task: task(key, v.id) }; }
-  function doTaskStep(key, id, stepId) { const v = task(key, id); if (!v) return { ok: false, error: 'No such task.' }; const P = PS(key); const st = P.tasks[v.id] || (P.tasks[v.id] = { due: null, lastDone: null, status: 'doing', done: [], history: [] }); const k = String(stepId); st.done = st.done || []; const i = st.done.map(String).indexOf(k); if (i >= 0) st.done.splice(i, 1); else st.done.push(stepId); if (st.status === 'due' || st.status === 'upcoming') { st.status = 'doing'; st.startedAt = now(); } touch(); persist(); return { ok: true, done: st.done.slice() }; }
-  function doneTask(key, id) {
+  /* v8: Lead sign-off. A step can need it, and so can the whole task. The task then waits: nothing more is ticked and it is not
+     done until a Lead (or a Senior Lead) signs it off, or sends it back to be done again. While it waits it is still open work:
+     it can become late like any other, and the Lead is the one told. The waiting sits on the task as "sign" */
+  const SIGN_WAIT = 'Waiting for the Lead\'s sign-off. Nothing more can be done on this task until then.';
+  const signerOf = (key, who) => { const ppl = (dOf(key) || {}).people || []; if (who) { const p = ppl.find((x) => x.name === who); return p && (p.role === 'l3' || p.role === 'l4') ? p.name : null; } const p = ppl.find((x) => x.role === 'l3') || ppl.find((x) => x.role === 'l4'); return p ? p.name : null; };
+  const doerOf = (key, who) => { const ppl = (dOf(key) || {}).people || []; if (who) return who; const p = ppl.find((x) => x.role === 'l1'); return p ? p.name : null; };
+  function doTaskStep(key, id, stepId, who) {
+    const v = task(key, id); if (!v) return { ok: false, error: 'No such task.' }; const P = PS(key); const st = P.tasks[v.id] || (P.tasks[v.id] = { due: null, lastDone: null, status: 'doing', done: [], history: [] });
+    if (st.sign) return { ok: false, error: SIGN_WAIT };
+    const k = String(stepId); st.done = st.done || []; const i = st.done.map(String).indexOf(k); const step = v.steps.find((x) => String(x.id) === k) || null; let waiting = false;
+    if (i >= 0) { st.done.splice(i, 1); if (st.signed) st.signed = st.signed.filter((x) => String(x) !== k); }
+    else { st.done.push(stepId); if (step && step.approve && !(st.signed || []).map(String).includes(k)) { st.sign = { stepId: step.id, at: now(), by: doerOf(key, who) }; delete st.back; waiting = true; } }
+    if (st.status === 'due' || st.status === 'upcoming') { st.status = 'doing'; st.startedAt = now(); } touch(); persist(); return { ok: true, done: st.done.slice(), waiting };
+  }
+  /* the Lead's answer: signed off, the work goes on from the next step (or the task is done); sent back, that step is to be done again */
+  function signOff(key, id, who) {
+    const v = task(key, id); if (!v) return { ok: false, error: 'No such task.' }; const P = PS(key); const st = P.tasks[v.id]; if (!st || !st.sign) return { ok: false, error: 'Nothing on this task is waiting for a sign-off.' };
+    const by = signerOf(key, who); if (!by) return { ok: false, error: who ? 'Only a Lead or a Senior Lead of this plant signs off.' : 'This plant has no Lead or Senior Lead to sign off.' };
+    const sg = st.sign; st.sign = null; (st.signLog = st.signLog || []).push({ stepId: sg.stepId == null ? null : sg.stepId, whole: !!sg.whole, asked: sg.at, askedBy: sg.by || null, at: now(), by, ok: true }); if (st.signLog.length > 20) st.signLog = st.signLog.slice(-20);
+    if (sg.whole) { const r = doneTask(key, id, { signed: true, by }); return r.ok ? { ...r, done: true, by } : r; }
+    st.signed = (st.signed || []).concat([sg.stepId]); const ids = v.steps.map((x) => String(x.id)); const last = ids[ids.length - 1] === String(sg.stepId); const all = ids.every((x) => (st.done || []).map(String).includes(x));
+    if (last && all) { const r = doneTask(key, id, { by }); return r.ok ? { ...r, done: !r.waiting, by } : r; }
+    touch(); persist(); return { ok: true, done: false, by, next: ids.indexOf(String(sg.stepId)) + 2, task: task(key, v.id) };
+  }
+  function sendBack(key, id, who, note) {
+    const v = task(key, id); if (!v) return { ok: false, error: 'No such task.' }; const P = PS(key); const st = P.tasks[v.id]; if (!st || !st.sign) return { ok: false, error: 'Nothing on this task is waiting for a sign-off.' };
+    const by = signerOf(key, who); if (!by) return { ok: false, error: who ? 'Only a Lead or a Senior Lead of this plant signs off.' : 'This plant has no Lead or Senior Lead to sign off.' };
+    const sg = st.sign; const why = String(note || '').replace(/\s+/g, ' ').trim().slice(0, 200); st.sign = null; st.back = { stepId: sg.stepId == null ? null : sg.stepId, whole: !!sg.whole, at: now(), by, note: why };
+    (st.signLog = st.signLog || []).push({ stepId: st.back.stepId, whole: !!sg.whole, asked: sg.at, askedBy: sg.by || null, at: now(), by, ok: false, note: why }); if (st.signLog.length > 20) st.signLog = st.signLog.slice(-20);
+    if (sg.stepId != null) st.done = (st.done || []).filter((x) => String(x) !== String(sg.stepId));
+    touch(); persist(); return { ok: true, by, task: task(key, v.id) };
+  }
+  function doneTask(key, id, o) {
     const v = task(key, id); if (!v) return { ok: false, error: 'No such task.' }; const P = PS(key); if (P.state !== 'live') return { ok: false, error: 'Tasks start when the plant goes live.' };
     const st = P.tasks[v.id] || (P.tasks[v.id] = { due: now(), lastDone: null, status: 'due', done: [], history: [] });
-    if (v.kind === 'line') { if (st.status !== 'due' && st.status !== 'doing') return { ok: false, error: 'Nothing to do yet: the task is raised when the reading crosses its line.' }; (st.history = st.history || []).push({ due: st.due, done: now(), late: st.due != null && now() > st.due + 24 * HOUR, raisedBy: st.raisedBy || null }); Object.assign(st, { lastDone: now(), due: null, status: 'armed', done: [], startedAt: null, raisedAt: null, raisedBy: null }); touch(); persist(); return { ok: true, task: task(key, v.id) }; }
+    if (st.sign) return { ok: false, error: SIGN_WAIT };
+    /* v8: done only once the Lead has signed: the whole task where it asks for that, and any sign-off step nobody signed.
+       A sign-off on the last step is the sign-off of the whole task, so nobody is asked twice at the end */
+    if (!(o && o.signed) && !(v.kind === 'line' && st.status !== 'due' && st.status !== 'doing')) {
+      const sgd = (st.signed || []).map(String); const ap = v.steps.filter((x) => x.approve); const lastS = v.steps[v.steps.length - 1]; const lastSigned = !!(lastS && lastS.approve && sgd.includes(String(lastS.id)));
+      if ((v.signoff && !lastSigned) || ap.some((x) => !sgd.includes(String(x.id)))) { st.sign = { whole: true, at: now(), by: doerOf(key, o && o.who) }; delete st.back; if (st.status === 'due' || st.status === 'upcoming') { st.status = 'doing'; st.startedAt = st.startedAt || now(); } touch(); persist(); return { ok: true, waiting: true, task: task(key, v.id) }; }
+    }
+    const sgBy = (o && o.by) || null; const endSign = () => { delete st.sign; delete st.signed; delete st.back; };
+    if (v.kind === 'line') { if (st.status !== 'due' && st.status !== 'doing') return { ok: false, error: 'Nothing to do yet: the task is raised when the reading crosses its line.' }; (st.history = st.history || []).push({ due: st.due, done: now(), late: st.due != null && now() > st.due + 24 * HOUR, raisedBy: st.raisedBy || null, signedBy: sgBy }); Object.assign(st, { lastDone: now(), due: null, status: 'armed', done: [], startedAt: null, raisedAt: null, raisedBy: null }); endSign(); touch(); persist(); return { ok: true, task: task(key, v.id) }; }
     const mates = v.visit ? visitMap(key).jobs[v.visit] || [] : []; const multi = mates.length > 1;   /* v7/11: a job of a visit */
     const I = multi ? visitI(mates) : v.intervalH * HOUR;
     const round = multi ? Math.min(...mates.map((x) => P.tasks[x.id]).filter((s) => s && s.due != null).map((s) => s.due).concat(st.due != null ? [st.due] : [])) : null;
-    (st.history = st.history || []).push({ due: st.due, done: now(), late: st.due != null && now() > st.due + lateSpanH(v.intervalH) * HOUR });
+    (st.history = st.history || []).push({ due: st.due, done: now(), late: st.due != null && now() > st.due + lateSpanH(v.intervalH) * HOUR, signedBy: sgBy }); endSign();
     let next = (v.anchor === 'last' && !multi) || st.due == null ? now() + I : st.due + I; while (next <= now()) next += I;
     const md = meterDue(key, v.sc, { lastDone: now() }); if (md != null) next = md;   /* v7: run-hours work: from the meter reading now */
     Object.assign(st, { lastDone: now(), due: Math.round(next / MIN) * MIN, status: 'upcoming', done: [], startedAt: null, calDue: null });
@@ -1697,7 +1761,7 @@ window.V7 = (function () {
       const tracks = {
         scada: { label: 'What the Visualization has', done: accG, total: sr.groups.length, items: sr.groups, next: accG < sr.groups.length ? 'Review and accept what the Visualization found' : null, link: `${base}/scada` },
         library: { label: 'Alerts & Tasks', done: decidable.length - undecided.length, total: decidable.length, items: lr, next: undecided.length ? `Decide ${plural(undLines, 'line')}` : null, lines: undLines, link: `${base}/library` },
-        people: { label: 'Who is told', done: (reachOp.length ? 1 : 0) + (reachLead.length ? 1 : 0), total: 2, items: ppl, next: !reachOp.length || !reachLead.length ? 'Add a reachable Operator and Lead in the User Center' : null, link: null, linkText: 'Edit in the User Center' },
+        people: { label: 'Who is told', done: (reachOp.length ? 1 : 0) + (reachLead.length ? 1 : 0), total: 2, items: ppl, next: !reachOp.length || !reachLead.length ? 'Add an Operator and a Lead who can be reached, under User Center, People' : null, link: null, linkText: 'Add or change people' },
       };
       const blockers = [];
       if (sr.notInDb.length) blockers.push({ id: 'notindb', text: `${plural(sr.notInDb.length, 'piece', 'pieces')} of equipment has a type the database doesn't have: fix it in the Visualization, then read again`, link: `${base}/scada` });
@@ -2428,14 +2492,14 @@ window.V7 = (function () {
   const api = {
     boot, reset, persist,
     now, fmt, fmtDay, fmtDate, fmtTime, fmtDur, advance,
-    plants, plant, state, trialStart, tellList, toldText, tellSteps, stepTimes, pausesOf, startedOf, withPlant, equipment, eq, sensors, readings, alerts, alert, schedules, people, addSamplePeople,
+    plants, plant, state, trialStart, tellList, toldText, tellSteps, stepTimes, pausesOf, startedOf, withPlant, equipment, eq, sensors, readings, alerts, alert, schedules, people, addSamplePeople, savePerson, removePerson,
     series, latest, replay, previewLimits, trialStats, isNoisy,
     alertState, setAlertState,
     limitsOf, dirs: dirsOf, libLimits, libNewAlertName: newAlertName, sourceOf, setLimits, setAlertTiming, setCadence, setTier,
     overrides, revert, revertAll, revertPreview, keep, suggest, suggestions,
     scadaReview, acceptScadaGroup, acceptAllScada, autoSetup, libraryReview, manualTestSensor, decide, acceptAllFor, acceptAllPreview,
     checklist, noLimitsYet, eachOf, goLivePreview, goLive, returnToCommissioning,
-    issues, issue, tasks, task, report, answer, ack, askHelp, lateSpanH, stampIssue, closeByReading, starterOf, settleNow: () => { const k = settleSteps(); touch(); persist(); return k; }, wasLive: (key) => { const P = PS(key); return !!P && wasLive(P); }, chooseCause, diagStep, startFix, fixStep, verify, close, startTask, doTaskStep, doneTask, setLastDone,
+    issues, issue, tasks, task, report, answer, ack, askHelp, lateSpanH, stampIssue, closeByReading, starterOf, settleNow: () => { const k = settleSteps(); touch(); persist(); return k; }, wasLive: (key) => { const P = PS(key); return !!P && wasLive(P); }, chooseCause, diagStep, startFix, fixStep, verify, close, startTask, doTaskStep, doneTask, signOff, sendBack, setLastDone,
     flowOf, diagFor, causeOf, fixFlowFor, linkedTask, taskForGeneral, issueTypes, issueTerms, reportSensorFault, causesFor,
     ownTasks, saveOwnTask, removeOwnTask, visitKey, visitPlace, visitDays, settleVisits,
     taskGroups, tasksPerDay, workLevel, setWorkLevel, coverage, lineWork, setLineWork, setAlertFlow, structure: (key) => structOf(key), setSensorFacts, followShare, addUnitProcess, setUnitProcess, removeUnitProcess, placeEquipment, saveControlGroup, removeControlGroup, unitProcess: upOf, controlGroupOf: cgOfEq,

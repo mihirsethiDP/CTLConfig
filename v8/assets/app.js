@@ -436,7 +436,7 @@ window.CTL = (function () {
   function resetData() { clearStore(); seedEstate(); }
   /* saved on this device: the estate survives a reload; Reset data wipes it */
   /* v5's own key and shape version: a save from any other console or shape is refused and the sample estate is seeded instead */
-  const STORE = 'ctl8.estate.v1', STORE_V = 1; let persistT;
+  const STORE = 'ctl8.estate.v1', STORE_V = 2;   /* v8: 2 = the sample has a Lead sign-off in the middle of a task, and people have a language */ let persistT;
   /* the library this console ships with, in counts plus the RCA file's content hash when it carries one: a save from a console with
      another library (a regenerated rca.js included, even with the same counts) is not restored */
   const libPrint = () => [(window.SEED.flows || []).length, (window.SEED.causes || []).length, (window.SEED.standardSets || []).reduce((n, t) => n + t.alerts.length + t.schedules.length, 0), (window.ISSUES || []).length, (window.ISSUE_TASKS || []).length, ...(window.RCA_SOURCE && window.RCA_SOURCE.sha ? [window.RCA_SOURCE.sha] : [])].join('.');

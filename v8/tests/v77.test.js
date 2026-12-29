@@ -801,6 +801,74 @@ V.reset(); {
 }
 V.reset();
 
+/* ── v8: a plant's people are kept in the console: who, role, how each is reached, the language of their messages ── */
+{
+  V.reset(); const k = 'manesar'; const n0 = V.people(k).length; const P0 = V.people(k);
+  check('v8 people', 'every person has a way and a language, and the starting people read English', P0.every((p) => ['whatsapp', 'sms', 'app'].includes(p.way) && p.lang === 'en') && P0.find((p) => p.name === 'Devid Toppo').way === 'sms' && P0.find((p) => p.name === 'Amit Rao').way === 'app');
+  const bad = [V.savePerson(k, null, { name: '  ', role: 'l1' }), V.savePerson(k, null, { name: 'dheeraj kumar', role: 'l1' }), V.savePerson(k, null, { name: 'New One', role: 'boss' }), V.savePerson(k, null, { name: 'New One', role: 'l1', way: 'fax' }), V.savePerson(k, null, { name: 'New One', role: 'l1', lang: 'fr' }), V.savePerson(k, null, { name: 'New One', role: 'regular', admin: true }), V.savePerson(k, 'nobody', { name: 'New One' }), V.savePerson('nowhere', null, { name: 'New One', role: 'l1' })];
+  check('v8 people', 'a person needs a name used once at the plant, a known role, way and language; a Client viewer is never a Site Admin', bad.every((r) => r && r.ok === false && !!r.error) && V.people(k).length === n0, JSON.stringify(bad.map((r) => r.ok)));
+  const a = V.savePerson(k, null, { name: ' Lakshmi   Iyer ', role: 'l3', way: 'sms', lang: 'ta', admin: true }); const p = V.people(k).find((x) => x.id === a.id);
+  check('v8 people', 'a person is added with a role, a way, a language and the Site Admin grant', a.ok && !!p && p.name === 'Lakshmi Iyer' && p.role === 'l3' && p.roleLabel === 'Lead' && p.grant === 'fullsite' && p.way === 'sms' && p.channel === 'SMS' && p.reachable && p.lang === 'ta' && V.people(k).length === n0 + 1, JSON.stringify(p));
+  const tl = V.tellList(k, 'major', false, V.now()).filter((x) => x.who === 'Lakshmi Iyer');
+  check('v8 people', 'the engine tells the new person the way they are reached, by their role', tl.length >= 1 && tl.some((x) => x.how === 'SMS') && !tl.some((x) => x.how === 'WhatsApp'), JSON.stringify(tl));
+  check('v8 people', 'adding is on the Activity with the role, the way and the language', V.activity({ plant: k, limit: 3 }).some((x) => x.text === 'Added Lakshmi Iyer to the people of this plant: Lead and Site Admin, reached by SMS, reads Tamil'));
+  const c = V.savePerson(k, a.id, { way: 'app', admin: false }); const p2 = V.people(k).find((x) => x.id === a.id);
+  check('v8 people', 'a change keeps what was not given, and a person reached in the app only gets no WhatsApp, SMS or call', c.ok && p2.name === 'Lakshmi Iyer' && p2.role === 'l3' && p2.lang === 'ta' && !p2.grant && p2.way === 'app' && !p2.reachable && V.tellList(k, 'emergency', false, V.now()).filter((x) => x.who === 'Lakshmi Iyer').every((x) => !/whatsapp|sms|call/i.test(x.how)), JSON.stringify(V.tellList(k, 'emergency', false, V.now()).filter((x) => x.who === 'Lakshmi Iyer')));
+  const la = V.activity({ plant: k, limit: 1 })[0];
+  check('v8 people', 'a change says what it was before', /^Lakshmi Iyer: Lead, told in the app only, reads Tamil \(was Lead and Site Admin, reached by SMS, reads Tamil\)$/.test(la.text), la.text);
+  const an = V.activity({ plant: k }).length; const same = V.savePerson(k, a.id, {});
+  check('v8 people', 'saving with nothing changed writes nothing to the Activity', same.ok && V.activity({ plant: k }).length === an);
+  const keep = V.savePerson(k, 'p4', { lang: 'hi' }); const p4 = V.people(k).find((x) => x.id === 'p4');
+  check('v8 people', 'a People Admin keeps that grant when something else about them changes', keep.ok && p4.grant === 'people' && p4.lang === 'hi' && p4.way === 'whatsapp');
+  const rm = V.removePerson(k, a.id); const rm2 = V.removePerson(k, a.id);
+  check('v8 people', 'a person taken off the plant is told nothing more, and it is on the Activity', rm.ok && rm2.ok === false && V.people(k).length === n0 && !V.tellList(k, 'major', false, V.now()).some((x) => x.who === 'Lakshmi Iyer') && /^Took Lakshmi Iyer \(Lead\) off the people of this plant/.test(V.activity({ plant: k, limit: 1 })[0].text));
+  /* a plant with nobody: the people added here are what lets it go Live */
+  V.reset(); const before = V.checklist('vedanta').tracks.people; V.people('vedanta').forEach((x) => V.removePerson('vedanta', x.id)); const none = V.checklist('vedanta').tracks.people;
+  V.savePerson('vedanta', null, { name: 'Op One', role: 'l1', way: 'whatsapp' }); V.savePerson('vedanta', null, { name: 'Lead One', role: 'l3', way: 'app' }); const half = V.checklist('vedanta').tracks.people;
+  V.savePerson('vedanta', V.people('vedanta').find((x) => x.name === 'Lead One').id, { way: 'sms' }); const full = V.checklist('vedanta').tracks.people;
+  check('v8 people', 'go live counts the people added here: an Operator and a Lead, each reached on WhatsApp or SMS', before.done === 2 && none.done === 0 && half.done === 1 && full.done === 2, JSON.stringify([before.done, none.done, half.done, full.done]));
+  if (g.V7UC && g.V7UC.toldBy) { const t = g.V7UC.toldBy('l1', false); check('v8 people', 'what a person is told is read from the role\'s rows', /Opens/.test(t) && /Routine work/.test(t)); }
+}
+V.reset();
+
+/* ── v8: Lead sign-off, on a step of a task or on the whole task ── */
+{
+  V.reset(); const k = 'manesar'; const cip = V.task(k, 's_mbr_cip'); const ids = cip.steps.map((s) => s.id); const ap = cip.steps.map((s, i) => (s.approve ? i : -1)).filter((i) => i >= 0);
+  check('v8 sign-off', 'a task says which of its steps need the Lead, and whether the whole task does', ap.join() === '1,6' && cip.signoff === true && cip.sign === null && V.tasks(k).some((t) => t.steps.length && !t.steps.some((s) => s.approve) && !t.signoff), JSON.stringify(ap));
+  const s1 = V.doTaskStep(k, cip.id, ids[0]); const s2 = V.doTaskStep(k, cip.id, ids[1], 'Nagesh Patil'); let t = V.task(k, cip.id);
+  check('v8 sign-off', 'ticking a sign-off step pauses the task: it waits for the Lead, in the name of who did the step', s1.ok && !s1.waiting && s2.ok && s2.waiting === true && t.status === 'doing' && t.statusLabel === 'Waiting for the Lead' && !!t.sign && t.sign.stepId === ids[1] && t.sign.by === 'Nagesh Patil' && t.sign.at === V.now());
+  const no = [V.doTaskStep(k, cip.id, ids[2]), V.doTaskStep(k, cip.id, ids[1]), V.doneTask(k, cip.id)];
+  check('v8 sign-off', 'while it waits nothing more is ticked, nothing is un-ticked and it cannot be marked done', no.every((r) => r.ok === false && /Waiting for the Lead's sign-off/.test(r.error)) && V.task(k, cip.id).done.length === 2);
+  const who = [V.signOff(k, cip.id, 'Dheeraj Kumar'), V.sendBack(k, cip.id, 'Amit Rao'), V.signOff(k, cip.id, 'Nobody Here')];
+  check('v8 sign-off', 'only a Lead or a Senior Lead of the plant answers a sign-off', who.every((r) => r.ok === false) && !!V.task(k, cip.id).sign);
+  const bk = V.sendBack(k, cip.id, 'Kishore Reddy', '  the photo does not   show the drum '); t = V.task(k, cip.id);
+  check('v8 sign-off', 'sent back: the step is to be done again, with the Lead\'s words, and the task is the Operator\'s once more', bk.ok && bk.by === 'Kishore Reddy' && !t.sign && t.statusLabel === 'In progress' && t.done.map(String).join() === String(ids[0]) && t.back && t.back.stepId === ids[1] && t.back.note === 'the photo does not show the drum' && t.signLog.length === 1 && t.signLog[0].ok === false);
+  V.doTaskStep(k, cip.id, ids[1]); const ok = V.signOff(k, cip.id); t = V.task(k, cip.id);
+  check('v8 sign-off', 'signed off: the work goes on from the next step, and the wait and the sending back are gone', ok.ok && ok.done === false && ok.next === 3 && ok.by === 'Kishore Reddy' && !t.sign && !t.back && t.signed.map(String).join() === String(ids[1]) && t.status === 'doing' && t.signLog.length === 2 && t.signLog[1].ok === true && t.signLog[1].askedBy === 'Dheeraj Kumar');
+  ids.slice(2, 6).forEach((id) => V.doTaskStep(k, cip.id, id)); const lastT = V.doTaskStep(k, cip.id, ids[6]); const h0 = V.task(k, cip.id).history.length;
+  const fin = V.signOff(k, cip.id, 'Sunny Verma'); t = V.task(k, cip.id);
+  check('v8 sign-off', 'a sign-off on the last step ends the task: it is done when the Lead signs, in their name, and nobody is asked twice', lastT.waiting === true && fin.ok && fin.done === true && !fin.waiting && t.status === 'upcoming' && !t.sign && t.signed.length === 0 && t.done.length === 0 && t.history.length === h0 + 1 && t.history[t.history.length - 1].signedBy === 'Sunny Verma' && t.lastDone === V.now());
+  /* marked done from the console with a sign-off step nobody signed: it goes to the Lead whole */
+  V.reset(); const d1 = V.doneTask(k, 's_mbr_cip'); t = V.task(k, 's_mbr_cip'); const d2 = V.signOff(k, 's_mbr_cip'); const t2 = V.task(k, 's_mbr_cip');
+  check('v8 sign-off', 'a task marked done with a sign-off still owed is not done: it waits for the Lead, whole, and is done once signed', d1.ok && d1.waiting === true && !!t.sign && t.sign.whole === true && t.lastDone !== V.now() && d2.ok && d2.done === true && !t2.sign && t2.lastDone === V.now() && t2.history[t2.history.length - 1].signedBy === 'Kishore Reddy');
+  /* a task with no sign-off is done at once, as before */
+  V.reset(); const plain = V.tasks(k).find((x) => !x.signoff && !x.steps.some((s) => s.approve) && x.kind !== 'line'); const dp = V.doneTask(k, plain.id);
+  check('v8 sign-off', 'a task that asks for no sign-off is done at once, as before', !!plain && dp.ok && !dp.waiting && !V.task(k, plain.id).sign && V.task(k, plain.id).lastDone === V.now());
+  /* the whole task, set on the steps' own page */
+  V.reset(); const pf = V.tasks(k).find((x) => x.flowId && x.steps.length && !x.signoff && !x.steps.some((q) => q.approve)); const F = pf ? g.CTL.flow(pf.flowId) : null; const plainId = pf ? pf.id : null;
+  check('v8 sign-off', 'the sample has a task with steps and no sign-off to try the whole-task switch on', !!F);
+  if (F) { F.signoff = true; V.touch && V.touch(); const tw = V.task(k, plainId); const w1 = V.doneTask(k, plainId); const tw2 = V.task(k, plainId); const bk2 = V.sendBack(k, plainId, null, ''); const tw3 = V.task(k, plainId); V.doneTask(k, plainId); const w2 = V.signOff(k, plainId); delete F.signoff; V.touch && V.touch();
+    check('v8 sign-off', 'a sign-off on the whole task: after the last step it waits for the Lead, can be sent back, and is done only once signed', tw.signoff === true && w1.waiting === true && tw2.sign && tw2.sign.whole && tw2.lastDone !== V.now() && bk2.ok && !tw3.sign && tw3.back && tw3.back.whole && w2.ok && w2.done === true && V.task(k, plainId).lastDone === V.now()); }
+  /* the day: work that waits for the Lead is not chased with the Operator, and is still open work */
+  V.reset(); const TLL = g.V8TELL; const P = V.S.plants[k]; const vs0 = TLL.visits(k); const vv = vs0.find((v) => v.jobs.some((j) => j.id === 's_mbr_cip'));
+  check('v8 sign-off', 'the sample has the visit of the task with a sign-off', !!vv);
+  if (vv) { const js = vv.jobs; js.forEach((j) => { P.tasks[j.id].due = V.now() - 2 * 3600000; P.tasks[j.id].status = 'due'; }); V.touch && V.touch();
+    js.filter((j) => j.id !== 's_mbr_cip').forEach((j) => { V.doneTask(k, j.id); if (V.task(k, j.id).sign) V.signOff(k, j.id); }); V.doTaskStep(k, 's_mbr_cip', 1); V.doTaskStep(k, 's_mbr_cip', 2);
+    const v2 = TLL.visits(k).find((v) => v.jobs.some((j) => j.id === 's_mbr_cip')); const stt = TLL.visitState(k, v2);
+    check('v8 sign-off', 'a place whose open work all waits for the Lead is still open work, so it can become late and the Lead is told', !!V.task(k, 's_mbr_cip').sign && !!stt && stt.open === true); }
+}
+V.reset();
+
 const bad = results.filter((x) => !x).length;
 console.log(`v77.test · ${results.length - bad}/${results.length} checks pass · RESULT: ${bad ? 'FAIL' : 'PASS'}`);
 process.exit(bad ? 1 : 0);

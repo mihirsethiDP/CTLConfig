@@ -63,6 +63,8 @@
   function visits(key) { const ts = arr(call(() => V().tasks(key), [])); return VS() ? arr(call(() => VS().of(ts, key), [])) : []; }
   const spanOf = (v) => (v.days != null ? lateSpan(v.days * 24) : (v.jobs[0] && v.jobs[0].kind === 'line' ? 24 * HOUR : lateSpan((v.jobs[0] && v.jobs[0].intervalH) || 24)));
   const pending = (v) => v.due != null && arr(v.left && v.left.length ? v.left : v.jobs).some((t) => t.status === 'due' || t.status === 'doing');
+  /* v8: every job still open at the place waits for the Lead's sign-off, so there is nothing there for an Operator to do */
+  const withLead = (v) => { const js = arr(v.left && v.left.length ? v.left : v.jobs).filter((t) => t.status === 'due' || t.status === 'doing'); return js.length > 0 && js.every((t) => !!t.sign); };
   /* a place is what the day's messages count and name: a process, a piece of equipment that is in none, or the plant itself.
      Several visits can fall at one place (its daily round and its monthly one): it is still one place. A round that goes over
      several processes has each of them as a place, so nothing is counted twice and no name holds two tags */
@@ -138,7 +140,7 @@
       forget(T);
       if (s.slot === 'morning') {
         /* "left from before" was in an earlier morning message; work that fell due before this plant's first message counts as due */
-        const left = vs.filter((v) => open(v) && v.due < T && seenAt(P, v, live) < T); const today = vs.filter((v) => round(v, T, T + DAY) || (open(v) && v.due < T && seenAt(P, v, live) >= T));
+        const left = vs.filter((v) => open(v) && !withLead(v) && v.due < T && seenAt(P, v, live) < T); const today = vs.filter((v) => !withLead(v) && (round(v, T, T + DAY) || (open(v) && v.due < T && seenAt(P, v, live) >= T)));
         const pToday = places(today); const pLeft = places(left).filter((k) => !pToday.includes(k));
         if (pToday.length + pLeft.length + openIss > 0) push('operator', 'morning', T, { n_today: pToday.length, n_left: pLeft.length, n_issues: openIss, ...where(order(left.concat(today))[0]) }, 'ctl_day_morning');
         /* a Senior Lead is told once about a place, when its work is twice late */
@@ -147,7 +149,7 @@
       } else {
         /* the afternoon check is about work that fell due earlier today and is not done. Older work is not chased here */
         /* work a reading raised was told on its own when it was raised: it is not counted here */
-        const still = vs.filter((v) => open(v) && v.due >= s.day && v.due <= T && !arr(v.jobs).every((j) => j.kind === 'line')); if (still.length) push('operator', 'afternoon', T, { n_left: places(still).length, ...where(still.slice().sort((a, b) => a.due - b.due)[0]) }, 'ctl_day_afternoon');
+        const still = vs.filter((v) => open(v) && !withLead(v) && v.due >= s.day && v.due <= T && !arr(v.jobs).every((j) => j.kind === 'line')); if (still.length) push('operator', 'afternoon', T, { n_left: places(still).length, ...where(still.slice().sort((a, b) => a.due - b.due)[0]) }, 'ctl_day_afternoon');
       }
       /* a Lead is told once about a place: in the first message after its work became late (a morning; an afternoon too for a
          Critical process), and never before an Operator has had that work in a morning message */
@@ -333,15 +335,16 @@
   let FILTER = {};
   /* one record as two cards: who got how many, day by day, and the messages themselves */
   function cards(key, all, o) {
-    const bp = byPerson(key, 7, all); const who = FILTER[key] || ''; const list = all.filter((x) => !x.quiet); const lang = langNow();
+    const bp = byPerson(key, 7, all); const who = FILTER[key] || ''; const list = all.filter((x) => !x.quiet); const lang = langNow(); const reads = {}; arr(call(() => V().people(key), [])).forEach((p) => { reads[p.name] = p.lang; }); const LN = { hi: 'Hindi', mr: 'Marathi', ta: 'Tamil' };
+    const inLang = (x) => { const l = reads[x.who]; return LN[l] && l !== lang && /whatsapp|sms|call/i.test(x.how || '') ? chip(`In ${LN[l]}`, { tone: 'muted', title: `${x.who} reads ${LN[l]}, so this went out in ${LN[l]}. It is shown here in the language of the console` }) : ''; };
     const max = bp.rows.reduce((mx, r) => { r.perDay.forEach((n, i) => { if (n > mx.n) mx = { n, who: r.who, day: bp.days[i] }; }); return mx; }, { n: 0 });
     const head = `<thead><tr><th scope="col">Person</th>${bp.days.map((d) => `<th scope="col" class="num" title="${esc(fmtD(d))}">${esc(fmtD(d).replace(/ [A-Za-z]{3}$/, ''))}</th>`).join('')}<th scope="col" class="num">7 days</th><th scope="col">Of which</th></tr></thead>`;
     const rows = bp.rows.map((r) => `<tr${who === r.who ? ' class="is-on"' : ''}><th scope="row"><button type="button" class="t8-p" data-act="t8:who" data-plant="${esc(key)}" data-who="${esc(r.who)}" title="Show only what ${esc(r.who)} was sent">${esc(r.who)}</button><span class="t8-role">${esc(r.role || '')}</span></th>${r.perDay.map((n) => `<td class="num${n >= 10 ? ' t8-hot' : ''}">${n || '<span class="muted">·</span>'}</td>`).join('')}<td class="num"><b>${r.total}</b></td><td class="t8-of">${[r.wa ? `${r.wa} WhatsApp or SMS` : '', r.calls ? pl(r.calls, 'call') : '', r.emails ? pl(r.emails, 'email') : ''].filter(Boolean).join(' · ') || '<span class="muted">nothing</span>'}${r.alarms ? `<span class="t8-alarm">and the alarm on the phone ${r.alarms === 1 ? 'once' : r.alarms + ' times'}</span>` : ''}</td></tr>`).join('');
     const tot = bp.rows.reduce((n, r) => n + r.total, 0);
-    const table = bp.rows.length ? `<div class="tbl-wrap"><table class="tbl t8-tbl">${head}<tbody>${rows}</tbody></table></div><p class="muted small">Counted: WhatsApp, SMS, calls and emails, over the 7 days shown. The alarm on the phone and a line in the app are not messages and are not counted.${max.n >= 10 ? ` <b class="t8-warn">${esc(max.who)} got ${max.n} on ${esc(fmtD(max.day))}.</b> Ten or more in a day usually means one alert is firing too often: look at the alerts ${o.would ? 'on trial that fire the most' : 'that opened the most issues'} and raise "must hold for" or the limit.` : ''}</p>` : U.note('Nobody is assigned to this plant yet, so nobody would be told. People are added in the User Center.', 'warn');
+    const table = bp.rows.length ? `<div class="tbl-wrap"><table class="tbl t8-tbl">${head}<tbody>${rows}</tbody></table></div><p class="muted small">Counted: WhatsApp, SMS, calls and emails, over the 7 days shown. The alarm on the phone and a line in the app are not messages and are not counted.${max.n >= 10 ? ` <b class="t8-warn">${esc(max.who)} got ${max.n} on ${esc(fmtD(max.day))}.</b> Ten or more in a day usually means one alert is firing too often: look at the alerts ${o.would ? 'on trial that fire the most' : 'that opened the most issues'} and raise "must hold for" or the limit.` : ''}</p>` : U.note('Nobody is assigned to this plant yet, so nobody would be told. People are added under User Center, People.', 'warn');
     const mine = list.filter((x) => !who || x.who === who); const shown = mine.slice(0, 80);
     const item = (x) => { const r = messageText(key, x, lang); const text = !r ? (x.title || '') : (r.subject ? r.subject + ' · ' : '') + r.body; const link = x.issueId ? `#/p/${enc(key)}/issue/${enc(x.issueId)}` : x.alertId ? `#/p/${enc(key)}/alert/${enc(x.alertId)}` : '';
-      return `<li class="t8-item"><div class="t8-il"><span class="t8-at">${esc(V().fmt(x.at))}</span><b>${esc(x.who)}</b><span class="t8-role">${esc(x.role || '')}${ROLE_AS[x.rid] && ROLE_AS[x.rid] !== x.role ? `, as ${esc(ROLE_AS[x.rid])}` : ''}</span>${wayChip(x.how)}${x.kind === 'issue' && x.band ? (x.band === 'emergency' ? U.emMark('') : U.sev(x.band)) : ''}</div><div class="t8-ib">${esc(text)}${link ? ` <a href="${esc(link)}">${x.would ? 'The alert' : 'The issue'}</a>` : ''}</div></li>`; };
+      return `<li class="t8-item"><div class="t8-il"><span class="t8-at">${esc(V().fmt(x.at))}</span><b>${esc(x.who)}</b><span class="t8-role">${esc(x.role || '')}${ROLE_AS[x.rid] && ROLE_AS[x.rid] !== x.role ? `, as ${esc(ROLE_AS[x.rid])}` : ''}</span>${wayChip(x.how)}${inLang(x)}${x.kind === 'issue' && x.band ? (x.band === 'emergency' ? U.emMark('') : U.sev(x.band)) : ''}</div><div class="t8-ib">${esc(text)}${link ? ` <a href="${esc(link)}">${x.would ? 'The alert' : 'The issue'}</a>` : ''}</div></li>`; };
     const sub = typeof o.sub === 'function' ? o.sub(tot, bp.rows.filter((r) => r.total).length) : o.sub;
     return { n: list.length,
       table: U.card({ title: o.title, sub, body: table + (o.foot || ''), cls: 't8-card' }),

@@ -205,6 +205,10 @@
     demoSet.forEach((t) => { t.today = { state: 'now', at: hhmm(now) }; });
     { const slot = {}; let n = 0; rest.forEach((t) => { const k = vkey(t) || t.id; if (!(k in slot)) slot[k] = n++; t.today = { state: 'later', at: hhmm(now + (slot[k] + 1) * 75 * 60000) }; }); }
     out.demoTask = demo; out.lateTask = late; out.lateVisit = lateSet;
+    /* v8: Lead sign-off. On a step it is the step's own mark; on the whole task it is the flow's, or the round's in the plant's profile */
+    { const prof = (W.PLANT_PROFILES || {})[out.plant.type] || (W.PLANT_PROFILES || {}).STP; out.tasks.forEach((t) => { const r = t.plantLevel && prof ? arr(prof.rounds).find((x) => x.name === t.name) : null; t.signoff = !!((t.flow && t.flow.signoff) || (r && r.verify)); }); }
+    { const so = (t) => (t.flow ? arr(t.flow.steps).findIndex((s) => s.approve) : -1); const c = out.tasks.filter((t) => t !== demo && so(t) >= 0); const mid = (t) => so(t) < t.flow.steps.length - 1;
+      out.signTask = c.find((t) => t.today && mid(t)) || c.find((t) => t.today) || c.find(mid) || c[0] || null; }
     out.today = lateSet.concat(demoSet, rest);
     /* the criticality a visit is chased on: its most critical job. And one count for a visit, however many jobs it holds */
     out.visitTier = (ts) => arr(ts).map((t) => t.tier).filter(Boolean).sort()[0] || null;
@@ -376,7 +380,7 @@
     const openIssues = () => issues().filter((x) => !DONE.includes(ir(x.id).status)).sort((a, b) => (SEV_RANK[a.band] - SEV_RANK[b.band]) || (a.openedMin - b.openedMin));
     const todays = () => VM().today.filter((t) => !trun(t.id).fin);
     const route = () => S().stack[S().stack.length - 1];
-    const sit = () => ({ role: S().role, issues: issues().map((x) => ({ x, st: ir(x.id) })), tasks: VM().today.map((t) => ({ t, fin: trun(t.id).fin })) });
+    const sit = () => ({ role: S().role, issues: issues().map((x) => ({ x, st: ir(x.id) })), tasks: VM().today.map((t) => ({ t, fin: trun(t.id).fin || (!!trun(t.id).sign && S().role === 'op') })) });   /* v8: work that waits for the Lead's sign-off is not the Operator's to do */
     const pressing = () => A().rank(VM(), sit());
     const taskAt = (t, ids) => t.eqIds.some((id) => ids.includes(id));
     const issueAt = (x, u) => x.upId === u.id || (x.eqId && u.ids.includes(x.eqId));
@@ -471,7 +475,7 @@
     const issueRow = (L, x) => (me() === 'client' ? clientRow(L, x) : row('issue', { id: x.id }, `<span class="us-row-t">${L.N(x.title)}</span><span class="us-row-s">${tag(x.tag)}${statusChip(L, x)}${helpChip(L, x)}${issueState(x) === 'new' ? `<span class="us-ago">${agoText(L, x.openedMin)}</span>` : ''}</span>`, sevChip(L, x.band)));
     /* the run state a sample issue fired on is what the equipment's row says while that issue is open */
     const runNow = (e) => { const ov = e && e.runSid ? VM().shownVal(e.runSid) : null; return !e ? null : !ov ? e.run : +(fixedAt(ov) ? ov.ok : ov.v) ? 'on' : 'off'; };
-    function dueChip(L, t) { const d = t.today; if (!d) return ''; if (trun(t.id).fin) return chip('us-c-done', L.T('Done')); return d.state === 'overdue' ? chip('us-c-late', L.T('late by {t}', { t: L.dur(d.lateH) })) : d.state === 'now' ? chip('us-c-now', L.T('Due now')) : chip('us-c-time', esc(d.at)); }
+    function dueChip(L, t) { const d = t.today; if (!d) return ''; if (trun(t.id).fin) return chip('us-c-done', L.T('Done')); if (trun(t.id).sign) return chip('us-c-time', L.T('Waiting for sign-off')); return d.state === 'overdue' ? chip('us-c-late', L.T('late by {t}', { t: L.dur(d.lateH) })) : d.state === 'now' ? chip('us-c-now', L.T('Due now')) : chip('us-c-time', esc(d.at)); }
     const where = (L, t) => (t.plantLevel ? infoChip(L.T('The whole plant')) : t.tags.length > 2 ? `${tag(t.tags[0])}${infoChip(L.T('On {n} pieces of equipment', { n: t.tags.length }))}` : t.tags.map(tag).join(''));
     /* v7/11: jobs on the same equipment that come round on the same interval are one visit: one line that opens to its jobs.
        A task counted in run-hours or raised by a reading has no visit: it comes on its own */
@@ -559,9 +563,23 @@
       if (s.photo) ctl += addOne(L, R.photo[s.id], 'photo', ICON.cam, s.photo === 'required' ? 'Take a photo' : 'Photo (optional)', 'Photo added', true);
       const lk = VM().linkOf(s);
       if (lk) ctl += `<div class="us-link"><p class="us-link-h">${L.T(lk.issue ? 'This step points to another problem' : 'This step has its own task')}</p><p class="us-link-n">${L.N(lk.name)} · ${lk.issue ? `${L.T('Causes to check')}: ${lk.steps.length}` : L.T('{n} steps', { n: lk.steps.length })}</p>${lk.steps.length ? `<button type="button" class="us-btn us-btn-q" data-act="link">${R.link[s.id] ? L.T(lk.issue ? 'Hide the causes' : 'Hide its steps') : L.T(lk.issue ? 'See the causes' : 'See its steps')}</button>${R.link[s.id] ? `<ol class="us-link-s">${lk.steps.map((q) => `<li>${L.N(q.text)}</li>`).join('')}</ol>` : ''}` : ''}</div>`;
+      /* v8: Lead sign-off. For an Operator the step ends by going to the Lead; a Lead doing the task signs by doing it */
+      const T0 = o.task || null; const sgd = R.signed || {}; const toLead = !!T0 && me() === 'op' && ((s.approve && !sgd[s.id]) || (i === n - 1 && T0.signoff && !s.approve));
+      if (T0 && s.approve && !sgd[s.id]) ctl += `<p class="us-note us-so-n">${ICON.clock} ${L.T('This step needs the Lead’s sign-off')}</p>`;
+      const bk = T0 && R.back && (R.back.whole ? i === n - 1 : String(R.back.sid) === String(s.id)) ? `<p class="us-note us-so-b">${L.T(R.back.whole ? 'The Lead sent the task back. Check it, then finish it again.' : 'The Lead sent this step back. Do it again.')}</p>` : '';
+      const okd = T0 && me() === 'op' && R.last && R.last.ok && !R.last.whole && i === R.last.i + 1 ? `<p class="us-okline">${ICON.check} ${L.T('The Lead signed off step {n}.', { n: R.last.i + 1 })}</p>` : '';
       const all = `<details class="us-all"${S().open.all ? ' open' : ''} data-keep="all"><summary>${L.T('All steps')} · ${n}</summary><ol>${st.map((q, k) => `<li class="${k < i ? 'is-done' : k === i ? 'is-on' : ''}">${k < i ? ICON.check : ''}<span>${L.N(q.text)}</span></li>`).join('')}</ol></details>`;
-      return `<div class="us-run"><div class="us-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><span style="width:${(i / n) * 100}%"></span></div><p class="us-stepn">${L.T('Step {n} of {m}', { n: i + 1, m: n })}</p><p class="us-step">${L.N(s.text)}</p>${o.watch && WK() ? WK().inline(flow, i, L, { open: S().watch === flow.id + ':' + i, still: !!I.opts.still && !S().tapped }) : ''}${ctl}<p class="us-why" data-why${ok ? ' hidden' : ''}>${stepWhy(L, s, R)}</p>`
-        + `<div class="us-foot">${i > 0 ? `<button type="button" class="us-btn" data-act="prev">${L.T('Previous step')}</button>` : '<span></span>'}<button type="button" class="us-btn us-primary" data-act="next"${ok ? '' : ' disabled'}>${i < n - 1 ? L.T('Next') : o.finish}</button></div>${all}</div>`;
+      return `<div class="us-run"><div class="us-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><span style="width:${(i / n) * 100}%"></span></div><p class="us-stepn">${L.T('Step {n} of {m}', { n: i + 1, m: n })}</p>${okd}${bk}<p class="us-step">${L.N(s.text)}</p>${o.watch && WK() ? WK().inline(flow, i, L, { open: S().watch === flow.id + ':' + i, still: !!I.opts.still && !S().tapped }) : ''}${ctl}<p class="us-why" data-why${ok ? ' hidden' : ''}>${stepWhy(L, s, R)}</p>`
+        + `<div class="us-foot">${i > 0 ? `<button type="button" class="us-btn" data-act="prev">${L.T('Previous step')}</button>` : '<span></span>'}<button type="button" class="us-btn us-primary" data-act="next"${ok ? '' : ' disabled'}>${toLead ? L.T('Send for sign-off') : i < n - 1 ? L.T('Next') : o.finish}</button></div>${all}</div>`;
+    }
+    /* v8: a task that waits for the Lead's sign-off. The Operator reads that it is paused and where it goes on from;
+       a Lead (or a Senior Lead) reads what was done and gives one of two answers */
+    function signPanel(L, t, f, R) {
+      const sg = R.sign; const st = f ? arr(f.steps) : []; const n = st.length; const k = sg.whole ? n : (sg.i || 0) + 1; const s = sg.whole ? null : st[sg.i || 0]; const mid = !!s && k < n;
+      const prog = n ? `<div class="us-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${k}"><span style="width:${(k / n) * 100}%"></span></div>` : '';
+      if (me() === 'op') return `<div class="us-run">${prog}<div class="us-box us-sign"><h3>${ICON.clock} ${L.T('Waiting for the Lead’s sign-off')}</h3><p>${s ? L.T('Step {n} is done.', { n: k }) + ' ' : ''}${mid ? L.T('You carry on from step {m} once the Lead signs it off.', { m: k + 1 }) : L.T('The task is done once the Lead signs it off.')}</p></div><div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="nav" data-to="tasks">${L.T('Back to tasks')}</button></div></div>`;
+      const u = s && s.type === 'reading' ? (s.unit || (s.sensorKind ? VM().unitOf(s.sensorKind) : '')) : ''; const proof = s ? `${s.type === 'reading' && R.val[s.id] != null && R.val[s.id] !== '' ? `<dl class="us-kv us-kv-1"><div><dt>${L.N(s.sensorKind || s.text)}</dt><dd class="us-num">${esc(R.val[s.id])}${u ? ' ' + esc(u) : ''}</dd></div></dl>` : ''}${R.photo[s.id] ? `<p class="us-row-s">${chip('us-c-info', L.T('With a photo'))}</p>` : ''}` : entered(L, f, R);
+      return `<div class="us-run">${prog}<div class="us-box us-sign"><h3>${L.T('Waiting for your sign-off')}</h3><p>${s ? L.T('The Operator finished step {n} of {m}.', { n: k, m: n }) : L.T('The Operator finished the task.')}</p></div>${s ? `<p class="us-step">${L.N(s.text)}</p>` : ''}${proof}<div class="us-foot"><button type="button" class="us-btn" data-act="so-back">${L.T('Send it back')}</button><button type="button" class="us-btn us-primary" data-act="so-ok">${L.T('Sign off')}</button></div></div>`;
     }
 
     /* what a person entered while doing the steps, on the Done screen: each reading with its name and its unit. A step that names no
@@ -762,7 +780,9 @@
         const handList = handed.length ? `<h2 class="us-h">${L.T(me() === 'senior' ? 'With the Lead' : 'Handed to you')} · ${handed.length}</h2><div class="us-list">${handed.map((x) => issueRow(L, x)).join('')}</div>` : '';
         const asked = iss.filter((x) => ir(x.id).status !== 'lead' && askedBelow(ir(x.id)).length);
         const askList = asked.length ? `<h2 class="us-h">${L.T('Help asked')} · ${asked.length}</h2><div class="us-list">${asked.map((x) => issueRow(L, x)).join('')}</div>` : '';
-        if (lead()) return (wide() && many() ? plantsInline(L) : '') + briefCard(L) + handList + askList + slipCards(L) + issList + homeReadings(L) + plantRow;
+        const so = lead() ? vm.tasks.filter((t) => trun(t.id).sign) : [];
+        const soList = so.length ? `<h2 class="us-h">${L.T('Waiting for your sign-off')} · ${so.length}</h2><div class="us-list">${so.map((t) => { const sg = trun(t.id).sign; const nS = t.flow ? arr(t.flow.steps).length : 0; return row('task', { id: t.id }, `<span class="us-row-t">${L.N(t.name)}</span><span class="us-row-s">${where(L, t)}${!sg.whole && nS ? infoChip(L.T('Step {n} of {m}', { n: (sg.i || 0) + 1, m: nS })) : ''}</span>`, ''); }).join('')}</div>` : '';
+        if (lead()) return (wide() && many() ? plantsInline(L) : '') + briefCard(L) + soList + handList + askList + slipCards(L) + issList + homeReadings(L) + plantRow;
         /* an Operator: one thing first, then today */
         const fl = firstLines(td, 5);
         const today = td.length ? `<h2 class="us-h">${L.T('Today')} · ${lines(td)}</h2><div class="us-list">${visitRows(L, fl.ts, (t) => taskRow(L, t))}</div>${more('tasks', fl.more)}` : `<h2 class="us-h">${L.T('Today')}</h2><p class="us-quiet">${L.T('Nothing is due today.')}</p>`;
@@ -864,24 +884,27 @@
       },
       tasks(L) {
         const vm = VM(); const td = vm.today;
-        const stateOf = (t) => (trun(t.id).fin ? 'done' : t.today.state);
+        const stateOf = (t) => (trun(t.id).fin ? 'done' : trun(t.id).sign ? 'sign' : t.today.state);
         /* v8: one word for late, and a filter row only when the list is long */
-        const G = [{ g: 'when', label: 'When', of: stateOf, opts: [{ v: 'overdue', label: L.T('Late') }, { v: 'now', label: L.T('Due now') }, { v: 'later', label: L.T('Later today') }, { v: 'done', label: L.T('Done') }] }];
+        const G = [{ g: 'when', label: 'When', of: stateOf, opts: [{ v: 'overdue', label: L.T('Late') }, { v: 'now', label: L.T('Due now') }, { v: 'later', label: L.T('Later today') }, { v: 'sign', label: L.T('Waiting for sign-off') }, { v: 'done', label: L.T('Done') }] }];
         const bar = lines(td) > 8 || factive('tasks'); const shown = bar ? facet('tasks', td, G) : td;
         /* the chips and "Showing n of m" count visits, as the headings and the badge do: a visit counts once, however many jobs it holds */
         G[0].counts = {}; G[0].opts.forEach((o) => { G[0].counts[o.v] = lines(td.filter((t) => stateOf(t) === o.v)); }); G[0].total = lines(td);
         const grp = (state, title) => { const xs = shown.filter((t) => stateOf(t) === state); return xs.length ? `<h2 class="us-h">${title} · ${lines(xs)}</h2><div class="us-list">${visitRows(L, xs, (t) => taskRow(L, t))}</div>` : ''; };
         if (!td.length) return `<p class="us-quiet">${L.T('Nothing is due today.')}</p>`;
-        return (bar ? fbar(L, 'tasks', G, lines(td), lines(shown)) : '') + (shown.length ? grp('overdue', L.T('Late')) + grp('now', L.T('Due now')) + grp('later', L.T('Later today')) + grp('done', L.T('Done')) : fnone(L, 'tasks'));
+        return (bar ? fbar(L, 'tasks', G, lines(td), lines(shown)) : '') + (shown.length ? grp('overdue', L.T('Late')) + grp('now', L.T('Due now')) + grp('later', L.T('Later today')) + grp('sign', L.T('Waiting for the Lead’s sign-off')) + grp('done', L.T('Done')) : fnone(L, 'tasks'));
       },
       task(L, id) {
         const t = taskOf(id); if (!t) return ''; const R = trun(id); const f = t.flow; const n = f ? arr(f.steps).length : 0;
         const often = `${L.T('How often')}: ${t.basis === 'calendar' ? L.every(t.every, t.everyText) : L.N(cap(t.everyText))}`;
         const head = `<header class="us-pagehead"><h2>${L.N(t.name)}</h2><p class="us-row-s">${dueChip(L, t)}${where(L, t)}</p><p class="us-row-s">${infoChip(often)}</p></header>`;
-        if (R.fin) return head + `<div class="us-done">${ICON.check}<h3>${L.T('Task done')}</h3></div>${entered(L, f, R)}<div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="nav" data-to="tasks">${L.T('Back to tasks')}</button></div>`;
-        if (R.started && f && n) return head + runner(L, f, R, { finish: L.T('Finish the task') });
-        return head + (f && n ? `<h3 class="us-h">${L.T('Steps')} · ${n}</h3><ol class="us-steps">${f.steps.map((s) => `<li>${L.N(s.text)}${s.type === 'reading' ? ` <span class="us-ty">${L.T('Enter the reading')}</span>` : ''}${s.photo ? ` <span class="us-ty">${L.T(s.photo === 'required' ? 'Take a photo' : 'Photo (optional)')}</span>` : ''}</li>`).join('')}</ol><div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="t-start">${R.i > 0 ? L.T('Continue') : L.T('Start')}</button></div>`
-          : `<p class="us-quiet">${L.T('No steps are written for this task yet. Do it, then mark it done.')}</p><div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="t-fin">${L.T('Mark it done')}</button></div>`);
+        const soNote = R.last && me() !== 'op' && !R.sign ? `<p class="us-okline">${R.last.ok ? `${ICON.check} ${L.T('Signed off.')}${R.fin ? '' : ' ' + L.T('The Operator carries on from step {n}.', { n: R.last.i + 2 })}` : L.T('Sent back to the Operator.')}</p>` : '';
+        if (R.sign) return head + signPanel(L, t, f, R);
+        if (R.fin) return head + `<div class="us-done">${ICON.check}<h3>${L.T('Task done')}</h3></div>${R.last && R.last.ok ? `<p class="us-row-s us-so-by">${chip('us-c-info', L.T('Signed off by the Lead'))}</p>` : ''}${entered(L, f, R)}<div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="nav" data-to="tasks">${L.T('Back to tasks')}</button></div>`;
+        if (R.started && f && n) return head + soNote + runner(L, f, R, { finish: L.T('Finish the task'), task: t });
+        const soWhole = t.signoff && !(f && n && f.steps[n - 1].approve) ? `<p class="us-note us-so-n">${ICON.clock} ${L.T('The task is done once the Lead signs it off.')}</p>` : '';
+        return head + (f && n ? `<h3 class="us-h">${L.T('Steps')} · ${n}</h3><ol class="us-steps">${f.steps.map((s) => `<li>${L.N(s.text)}${s.type === 'reading' ? ` <span class="us-ty">${L.T('Enter the reading')}</span>` : ''}${s.photo ? ` <span class="us-ty">${L.T(s.photo === 'required' ? 'Take a photo' : 'Photo (optional)')}</span>` : ''}${s.approve ? ` <span class="us-ty us-ty-so">${L.T('Lead sign-off')}</span>` : ''}</li>`).join('')}</ol>${soWhole}<div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="t-start">${R.i > 0 ? L.T('Continue') : L.T('Start')}</button></div>`
+          : `<p class="us-quiet">${L.T('No steps are written for this task yet. Do it, then mark it done.')}</p>${soWhole}<div class="us-foot us-foot-1"><button type="button" class="us-btn us-primary" data-act="t-fin">${L.T('Mark it done')}</button></div>`);
       },
       report(L) {
         const vm = VM(); const rp = P().rep || {}; const u = rp.upId ? vm.upOf(rp.upId) : null;
@@ -1004,7 +1027,12 @@
       if (name === 'ask-send') { const inp = el.querySelector('[data-in="ask"]'); const text = String(d.text != null ? d.text : inp ? inp.value : '').trim(); if (!F().enough(text)) return; say(text); draw(); end(); const i2 = el.querySelector('[data-in="ask"]'); if (i2 && i2.focus && !I.opts.still) i2.focus(); return; }
       if (name === 'ask-sg') { const sg = A().suggest(VM(), sit(), S().ai.ctx)[+d.i]; if (!sg) return; say(speaker(lang()).T(sg.k).replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>'), sg.ans); draw(); end(); return; }
       if (name === 't-start') { const R = trun(r[1]); R.started = true; draw(); top(); return; }
-      if (name === 't-fin') { trun(r[1]).fin = true; draw(); top(); return; }
+      if (name === 't-fin') { const t = taskOf(r[1]); const R = trun(r[1]); if (t && t.signoff && me() === 'op') { R.sign = { whole: true, i: 0 }; delete R.back; delete R.last; } else R.fin = true; draw(); top(); return; }
+      /* v8: the Lead's two answers. Signed off: the Operator carries on from the next step, or the task is done. Sent back: that step again */
+      if (name === 'so-ok' || name === 'so-back') { if (r[0] !== 'task' || me() === 'op') return; const R = trun(r[1]); const sg = R.sign; if (!sg) return; const t = taskOf(r[1]); const nS = t && t.flow ? arr(t.flow.steps).length : 0; R.sign = null;
+        if (name === 'so-ok') { if (!sg.whole) (R.signed = R.signed || {})[sg.sid] = true; delete R.back; R.last = { ok: true, i: sg.i || 0, whole: !!sg.whole, by: me() }; if (sg.whole || (sg.i || 0) >= nS - 1) R.fin = true; else R.i = (sg.i || 0) + 1; }
+        else { R.back = { sid: sg.sid, whole: !!sg.whole, by: me() }; R.last = { ok: false, i: sg.i || 0, whole: !!sg.whole, by: me() }; if (!sg.whole) delete R.done[sg.sid]; R.i = sg.whole ? Math.max(0, nS - 1) : sg.i || 0; }
+        draw(); top(); return; }
       if (name === 'i-start') { Object.assign(ir(r[1]), { status: 'started', asking: false, back: false, by: me() }); draw(); top(); return; }   /* the role that started it is kept */
       /* asking why is held beside the issue, not as its status: until a reason is picked the issue is still Not started */
       if (name === 'i-false') { ir(r[1]).asking = true; draw(); top(); return; }
@@ -1059,7 +1087,12 @@
       if (name === 'photo' || name === 'photo-x') { R.photo[s.id] = name === 'photo'; draw({ keep: true }); return; }   /* a second tap does not undo: Remove does */
       if (name === 'link') { R.link[s.id] = !R.link[s.id]; draw({ keep: true }); return; }
       if (name === 'prev') { R.i = Math.max(0, (R.i || 0) - 1); draw(); top(); return; }
-      if (name === 'next') { if (!stepOk(s, R)) return; R.done[s.id] = true; if ((R.i || 0) < cr.flow.steps.length - 1) { R.i = (R.i || 0) + 1; draw(); top(); return; } if (cr.kind === 'task') R.fin = true; else cr.q.status = 'verify'; draw(); top(); }
+      if (name === 'next') { if (!stepOk(s, R)) return; R.done[s.id] = true; const i0 = R.i || 0; const lastI = i0 >= cr.flow.steps.length - 1;
+        /* v8: a step that needs the Lead's sign-off pauses the task for an Operator, and so does the end of a task that needs it whole */
+        if (cr.kind === 'task') { const t = taskOf(r[1]); const sgd = R.signed || (R.signed = {});
+          if (s.approve && !sgd[s.id]) { if (me() === 'op') { R.sign = { sid: s.id, i: i0 }; delete R.back; delete R.last; draw(); top(); return; } sgd[s.id] = true; }
+          if (lastI && t && t.signoff && !s.approve && me() === 'op') { R.sign = { whole: true, i: i0 }; delete R.back; delete R.last; draw(); top(); return; } }
+        if (!lastI) { R.i = i0 + 1; draw(); top(); return; } if (cr.kind === 'task') R.fin = true; else cr.q.status = 'verify'; draw(); top(); }
     }
     el.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-act]'); if (!b || !el.contains(b) || b.disabled) return;
@@ -1127,6 +1160,16 @@
         PR.taskDone = () => { const s = run(f.steps.length - 1); const R = mine(s).tr[t.id]; R.fin = true; R.i = f.steps.length - 1; arr(f.steps).forEach((q) => { if (q.type === 'reading') R.val[q.id] = '0.4'; }); return s; };
       }
     }
+    { const tS = VM.signTask; const fS = tS && tS.flow; const kS = fS ? arr(fS.steps).findIndex((q) => q.approve) : -1;
+      if (tS && kS >= 0) { const at = (role, fn) => { const s = st({ role, stack: role === 'op' ? [['tasks'], ['task', tS.id]] : [['home'], ['task', tS.id]] }); const R = runTo(fS, kS); if (fn) fn(R, s); mine(s).tr[tS.id] = R; return s; };
+        const wait = (R) => { const q = fS.steps[kS]; R.done[q.id] = true; if (q.photo) R.photo[q.id] = true; if (q.type === 'reading') R.val[q.id] = '0.4'; R.sign = { sid: q.id, i: kS }; };
+        PR.signStep = () => at('op', (R) => { const q = fS.steps[kS]; if (q.photo) R.photo[q.id] = true; if (q.type === 'reading') R.val[q.id] = '0.4'; });
+        PR.signWait = () => at('op', wait);
+        PR.signList = () => { const s = at('op', wait); s.stack = [['tasks']]; return s; };
+        PR.signLead = () => { const s = at('lead', wait); s.stack = [['home']]; return s; };
+        PR.signLeadOpen = () => at('lead', wait);
+        PR.signOn = () => at('op', (R) => { const q = fS.steps[kS]; R.done[q.id] = true; (R.signed = {})[q.id] = true; R.last = { ok: true, i: kS, whole: false, by: 'lead' }; if (kS < fS.steps.length - 1) R.i = kS + 1; else R.fin = true; });
+        PR.signBack = () => at('op', (R) => { const q = fS.steps[kS]; R.back = { sid: q.id, whole: false, by: 'lead' }; R.last = { ok: false, i: kS, whole: false, by: 'lead' }; }); } }
     PR.issues = () => st({ stack: [['issues']] });
     PR.issuesF = () => st({ stack: [['issues']], f: { issues: { sev: [(VM.issues.slice().sort((a, b) => SEV_RANK[a.band] - SEV_RANK[b.band])[0] || { band: 'major' }).band] } } });
     if (i1) {

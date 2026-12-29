@@ -361,7 +361,7 @@
     if (full.type === 'reading') out.push(U.chip('Record a reading', { tone: 'muted' }));
     if (full.type === 'wait') out.push(U.chip(full.minutes ? `Wait ${full.minutes} min` : 'Wait', { tone: 'muted' }));
     if (full.photo === 'required') out.push(U.chip('Photo', { tone: 'muted', title: 'A photo is taken on the phone' }));
-    if (full.approve && !/signs? off/i.test(String(full.text || st.text || ''))) out.push(U.chip('The Lead signs off', { tone: 'muted' }));   /* v7: not when the step already says it */
+    if (full.approve) out.push(U.chip('Lead sign-off', { tone: 'info', title: 'The task pauses here for the Operator until a Lead signs this step off' }));
     return out.join(' ');
   }
   function checklist(steps, opt) {
@@ -623,19 +623,31 @@
       if (live && w.eqId) rows.push(['The line', H(U.btn('Change the line', { act: 'obj:limits', data: { plant: key, sensor: w.sensorId, dir: w.dir }, kind: 'ghost', small: true }))]);
     }
     if (t.statutory) rows.push(['Required by law', 'Yes']);
+    /* v8: Lead sign-off, on a step or on the whole task */
+    const soSteps = steps.map((s, i) => (s.approve ? i + 1 : 0)).filter(Boolean); const soLast = soSteps.length && soSteps[soSteps.length - 1] === steps.length;
+    if (soSteps.length || t.signoff) rows.push(['Lead sign-off', (soSteps.length ? `On step ${soSteps.length > 1 ? soSteps.slice(0, -1).join(', ') + ' and ' + soSteps[soSteps.length - 1] : soSteps[0]} of ${steps.length}: the task pauses there for the Operator until a Lead signs it off.` : '') + (t.signoff && !soLast ? `${soSteps.length ? ' And on' : 'On'} the whole task: after the last step it goes to the Lead, and it is done only once the Lead signs it off.` : '')]);
+    const stepNo = (id) => steps.findIndex((s) => String(s.id) === String(id)) + 1;
     /* v7: run-hours work is counted by its hour meter (it only counts while the equipment runs), from the last service or go live */
     if (t.basis === 'meter' || t.basis === 'either') rows.push(['Run hours', t.meter ? (live ? `Counted by its hour meter: ${Math.max(0, Math.round(t.meter.left))} run-hours to go (meter at ${Math.round(t.meter.now)} h, due at ${Math.round(t.meter.at)} h; about ${t.meter.rateDay} h a day)` : 'Counted by its hour meter from go live') : (live ? 'Counted by its hour meter since go live' : 'Counted by its hour meter once the plant is live')]);
     const n = steps.filter((s) => arr(t.done).map(String).includes(String(s.id))).length;
     let stepsBody;
     if (!steps.length) stepsBody = U.empty('No steps are written for this task.');
-    else stepsBody = checklist(steps, { prefix: 'task', done: t.done, act: 'work:taskstep', disabled: !live, data: (st) => ({ plant: key, id: t.id, step: st.id }), chips: (st) => stepChips(st, f), links: (st) => linkLines(key, null, st, null) });
-    const doneBtn = live && !(t.kind === 'line' && t.status !== 'due' && t.status !== 'doing') ? U.btn(t.status === 'upcoming' ? 'Mark it done now' : 'Mark the task done', { act: 'work:taskdone', data: { plant: key, id: t.id }, kind: 'primary' }) : '';
+    else stepsBody = checklist(steps, { prefix: 'task', done: t.done, act: 'work:taskstep', disabled: !live || !!t.sign, data: (st) => ({ plant: key, id: t.id, step: st.id }), chips: (st) => stepChips(st, f) + (arr(t.signed).map(String).includes(String(st.id)) ? ' ' + U.chip('Signed off', { tone: 'ok' }) : ''), links: (st) => linkLines(key, null, st, null) });
+    const doneBtn = live && !t.sign && !(t.kind === 'line' && t.status !== 'due' && t.status !== 'doing') ? U.btn(t.status === 'upcoming' ? 'Mark it done now' : 'Mark the task done', { act: 'work:taskdone', data: { plant: key, id: t.id }, kind: 'primary' }) : '';
     const stepsCard = U.card({ title: 'Steps', sub: steps.length ? `${n} of ${steps.length} ticked` : '', body: stepsBody + (live ? '' : U.note('Tasks start when the plant goes live. Until then the steps are here to read.', 'quiet')), foot: doneBtn || null });
+    /* the wait itself: who asked, for what, and the Lead's two answers. The buttons stand in for the Lead's phone */
+    let signCard = '';
+    if (live && t.sign) { const sg = t.sign; const k = sg.whole ? 0 : stepNo(sg.stepId); const st0 = k ? steps[k - 1] : null;
+      signCard = U.card({ title: 'Waiting for the Lead\'s sign-off', cls: 'wk-sign', body: `<p>${sg.whole ? `${esc(sg.by || 'The Operator')} finished the task at ${esc(fmt(sg.at))}. It is marked done once a Lead signs it off.` : `${esc(sg.by || 'The Operator')} finished step ${k} of ${steps.length}${st0 ? `, "${esc(st0.text)}",` : ''} at ${esc(fmt(sg.at))}. The task is paused for the Operator and sits in the Lead's list on the phone.${k < steps.length ? ` Once signed off, it goes on from step ${k + 1}.` : ' Once signed off, the task is done.'}`}</p><p class="muted small">It is still open work until then: if it becomes late, the Lead is the one told.</p>`,
+        foot: U.btn('Sign off as the Lead', { act: 'work:signoff', data: { plant: key, id: t.id }, kind: 'primary' }) + U.btn('Send back', { act: 'work:sendback', data: { plant: key, id: t.id }, kind: 'ghost' }) + '<span class="muted small">These stand in for the Lead\'s phone.</span>' }); }
+    else if (live && t.back) { const bk = t.back; const k = bk.whole ? 0 : stepNo(bk.stepId); signCard = U.note(`${bk.by} sent ${k ? `step ${k}` : 'the task'} back at ${fmt(bk.at)}${bk.note ? `: "${bk.note}"` : ''}. ${k ? `Step ${k} is to be done again.` : 'Check the steps, then mark it done again.'}`, 'warn'); }
+    const sl = arr(t.signLog).slice(-5).reverse();
+    const signLogCard = sl.length ? U.card({ title: 'Sign-offs', body: `<ul class="wk-hist">${sl.map((x) => `<li><span>${esc(fmt(x.at))}</span>${x.ok ? U.chip('Signed off', { tone: 'ok' }) : U.chip('Sent back', { tone: 'warn' })}<span>${esc(x.whole ? 'The whole task' : `Step ${stepNo(x.stepId) || ''}`)} · ${esc(x.by)}${x.askedBy ? `, asked by ${esc(x.askedBy)}` : ''}${x.note ? `: "${esc(x.note)}"` : ''}</span></li>`).join('')}</ul>` }) : '';
     const hist = arr(t.history).slice(-5).reverse();
-    const histCard = hist.length ? U.card({ title: 'Done before', body: `<ul class="wk-hist">${hist.map((h) => `<li><span>${esc(fmt(h.done))}</span>${h.late ? U.chip('late', { tone: 'warn' }) : U.chip('on time', { tone: 'ok' })}</li>`).join('')}</ul>` }) : '';
-    const chips = [W.V7FLAG73 ? W.V7FLAG73.chip(W.V7FLAG73.task(key, t)) : '', U.chip(t.workLabel || 'Task', { tone: 'muted' }), t.statutory ? U.chip('Compliance', { tone: 'info', title: 'Required by law. It is never left out' }) : '', U.chip(t.statusLabel || cap(t.status), { tone: TASK_TONE[t.status] || 'muted' })];
+    const histCard = hist.length ? U.card({ title: 'Done before', body: `<ul class="wk-hist">${hist.map((h) => `<li><span>${esc(fmt(h.done))}</span>${h.late ? U.chip('late', { tone: 'warn' }) : U.chip('on time', { tone: 'ok' })}${h.signedBy ? `<span class="muted small">signed off by ${esc(h.signedBy)}</span>` : ''}</li>`).join('')}</ul>` }) : '';
+    const chips = [W.V7FLAG73 ? W.V7FLAG73.chip(W.V7FLAG73.task(key, t)) : '', U.chip(t.workLabel || 'Task', { tone: 'muted' }), t.statutory ? U.chip('Compliance', { tone: 'info', title: 'Required by law. It is never left out' }) : '', U.chip(t.statusLabel || cap(t.status), { tone: t.sign ? 'warn' : TASK_TONE[t.status] || 'muted' })];
     const lead = live && (t.status === 'due' || t.overdue) ? `<p class="lead has-att">${t.overdue ? esc(lateWord) : 'Due now'}: ${t.kind === 'line' ? 'raised' : 'it was due'} ${esc(fmt(t.due))}.</p>` : '';
-    const body = lead + (W.V7HELP73 ? W.V7HELP73.task(key, t.id, { open: true, cls: 'hp-card' }) : '') + U.card({ title: 'About this task', body: U.kv(rows) }) + stepsCard + histCard;
+    const body = lead + (W.V7HELP73 ? W.V7HELP73.task(key, t.id, { open: true, cls: 'hp-card' }) : '') + U.card({ title: 'About this task', body: U.kv(rows) }) + signCard + stepsCard + signLogCard + histCard;
     return U.page({ crumbs: [{ label: 'All Plants', href: '#/plants' }, { label: p.name, href: base(key) }, { label: 'Tasks', href: base(key) + '/tasks' }, { label: cleanTaskName(t.name) }],
       title: cleanTaskName(t.name), sub: cleanTaskName(t.line || ''), chips, banner: fromBanner(key, q), body, cls: 'wk wk-task' });
   }
@@ -770,9 +782,15 @@
     U.closeModal(true); U.toast('Closed with your note.');
   });
 
-  U.on('work:taskstep', (el) => { const r = call(() => V().doTaskStep(ga(el, 'plant'), ga(el, 'id'), ga(el, 'step')), { ok: false }); if (!r.ok) return fail(r); });
+  U.on('work:taskstep', (el) => { const r = call(() => V().doTaskStep(ga(el, 'plant'), ga(el, 'id'), ga(el, 'step')), { ok: false }); if (!r.ok) return fail(r); if (r.waiting) U.toast('Step ticked. The task now waits for the Lead\'s sign-off.'); });
+  /* v8: the Lead's two answers to a sign-off */
+  U.on('work:signoff', (el) => { const r = call(() => V().signOff(ga(el, 'plant'), ga(el, 'id')), { ok: false }); if (!r.ok) return fail(r); U.toast(r.done ? `Signed off by ${r.by}. The task is done.` : r.waiting ? `Signed off by ${r.by}.` : `Signed off by ${r.by}. The Operator carries on from step ${r.next}.`); });
+  U.on('work:sendback', (el) => { const key = ga(el, 'plant'); const id = ga(el, 'id');
+    U.modal({ title: 'Send it back', body: U.field({ label: 'What is to be done again', html: '<textarea id="wk-back" rows="3" maxlength="200" placeholder="For example: the photo does not show the gauge"></textarea>', hint: 'Optional. The Operator sees it on the step.' }), foot: U.btn('Cancel', { act: 'ui:close', data: { what: 'modal' }, kind: 'ghost' }) + U.btn('Send back', { act: 'work:sendback-go', data: { plant: key, id }, kind: 'primary' }) }); return false; });
+  U.on('work:sendback-go', (el) => { const ta = document.getElementById('wk-back'); const r = call(() => V().sendBack(ga(el, 'plant'), ga(el, 'id'), null, ta ? ta.value : ''), { ok: false }); if (!r.ok) return fail(r); U.closeModal(true); U.toast(`Sent back by ${r.by}. The Operator does it again.`); });
   U.on('work:taskdone', (el) => {
     const key = ga(el, 'plant'); const r = call(() => V().doneTask(key, ga(el, 'id')), { ok: false }); if (!r.ok) return fail(r);
+    if (r.waiting) { U.toast('Sent to the Lead. It is marked done once the Lead signs it off.'); return undefined; }
     U.toast(`Done. Next due ${r.task && r.task.due ? fmt(r.task.due) : 'on its interval'}.`);
   });
   U.on('work:lastdone', (el) => {

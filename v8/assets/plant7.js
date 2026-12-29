@@ -129,7 +129,7 @@
         what: lib ? `${lib.count || 'Some'} ${lib.count === 1 ? 'line is' : 'lines are'} waiting for you: tasks drafted from the library apply to the plant only once you accept them.` : 'Accept at least one alert, so that it goes On trial.', cta: active === 'library' ? btn('Accept all of them', { act: 'p7:lib-accept-all', data: { plant: key }, kind: 'primary', small: true, title: 'You see what it does before anything is accepted' }) : btn('Decide them', { href: b + '/library', kind: 'primary', small: true }) },
       { id: 'people', tabs: [], label: 'People', href: b, done: !noPeople, left: Math.max(0, 2 - (pe.done || 0)), count: `${pe.done} of 2: an Operator and a Lead`,
         tip: 'Who is told when an alert fires. Go live needs one Operator and one Lead, each with a verified phone.',
-        what: 'Go live needs an Operator and a Lead with a verified phone. People are added in the product\'s User Center. This prototype only lists them, so it adds two sample people.', cta: btn('Add sample people', { act: 'p7:people-sample', data: { plant: key }, kind: 'primary', small: true, title: 'Stands in for the User Center: one Operator and one Lead with verified phones' }) },
+        what: 'Go live needs an Operator and a Lead who can each be reached on WhatsApp or SMS. Add them under User Center, People, or start with two sample people and rename them later.', cta: btn('Add people', { href: '#/users?view=people&plant=' + encodeURIComponent(key), kind: 'primary', small: true }) + btn('Use two sample people', { act: 'p7:people-sample', data: { plant: key }, kind: 'ghost', small: true, title: 'One Operator and one Lead, each reached on WhatsApp' }) },
     ];
     { const SH = W.V7SHADOW; if (SH && SH.open(key)) { const g = SH.gate(key); const d = Math.min(g.need, Math.floor(g.days) + 1);
       steps.push({ id: 'shadow', tabs: ['shadow'], label: 'Shadow run', href: b + '/shadow', done: g.pass, left: g.unexplained || 0, count: g.pass ? `${Math.floor(g.days)} days, nothing unexplained` : g.since == null ? 'Starts when alerts go On trial' : `Day ${d} of ${g.need}${g.unexplained ? ` · ${g.unexplained} to explain` : ''}`,
@@ -210,7 +210,7 @@
   }
   function fixAction(key, it) {
     const b = base(key);
-    if (it.id === 'operator' || it.id === 'lead') return btn('Edit in the User Center', { href: '#/users?view=people', small: true, kind: 'ghost' });
+    if (it.id === 'operator' || it.id === 'lead') return btn('Add or change people', { href: '#/users?view=people&plant=' + encodeURIComponent(key), small: true, kind: 'ghost' });
     if (!it.link || it.link === b) return '';
     let href = it.link;
     if (it.id === 'library' && arr(it.items).length === 1) href = `${b}/library?eq=${enc(eqOfPid(it.items[0].pid))}`;
@@ -283,8 +283,8 @@
     const pe = t.people || { done: 0, total: 2 };
     const peopleCard = trackCard({
       title: 'Who is told', done: pe.done, total: pe.total, progText: pe.done >= pe.total ? 'An Operator and a Lead can be reached' : pe.done ? 'One of Operator and Lead can be reached' : 'No Operator or Lead can be reached',
-      lines: peopleLines(pe.items).concat(['<span class="muted">Read from the User Center; edited there, not here.</span>']),
-      action: pe.done >= pe.total ? btn('Edit in the User Center', { href: '#/users?view=people', kind: 'ghost' }) : btn('Add sample people', { act: 'p7:people-sample', data: { plant: key }, kind: 'secondary', title: 'Stands in for the product\'s User Center: one Operator and one Lead with verified phones' }),
+      lines: peopleLines(pe.items).concat(['<span class="muted">Added and changed under User Center, People.</span>']),
+      action: pe.done >= pe.total ? btn('Change people', { href: '#/users?view=people&plant=' + encodeURIComponent(key), kind: 'ghost' }) : btn('Add people', { href: '#/users?view=people&plant=' + encodeURIComponent(key), kind: 'secondary' }) + btn('Use two sample people', { act: 'p7:people-sample', data: { plant: key }, kind: 'ghost', title: 'One Operator and one Lead, each reached on WhatsApp' }),
     });
     return `<div class="p7-tracks">${scadaCard}${libCard}${peopleCard}</div>`;
   }
@@ -359,10 +359,10 @@
     const pe = (cl.tracks || {}).people || {}; const b = base(key);
     const rows = g.steps.map((x, k) => {
       const isNext = x === g.next; let extra = '';
-      if (x.id === 'people' && arr(pe.items).length) extra = `<ul class="p7-lines">${peopleLines(pe.items).map((l) => `<li>${l}</li>`).join('')}<li class="muted">Managed in the User Center.</li></ul>`;
+      if (x.id === 'people' && arr(pe.items).length) extra = `<ul class="p7-lines">${peopleLines(pe.items).map((l) => `<li>${l}</li>`).join('')}<li class="muted">Added and changed under User Center, People.</li></ul>`;
       if (x.id === 'golive' && x.locked && arr(cl.blockers).length) extra = `<div class="su-bl">${checkRows(key, cl.blockers, 'bad')}</div>`;
       const act = x.id === 'golive' ? (x.locked ? btn('Go live', { kind: 'primary', small: true, disabled: true, title: cl.whyNot }) : x.cta)
-        : isNext ? x.cta : x.id === 'people' ? btn('See the User Center', { href: '#/users?view=people', kind: 'ghost', small: true })
+        : isNext ? x.cta : x.id === 'people' ? btn('Add or change people', { href: '#/users?view=people&plant=' + encodeURIComponent(key), kind: 'ghost', small: true })
           : btn('Open', { href: x.href, kind: 'ghost', small: true });
       const state = x.done ? 'Done' : isNext && x.left ? `${x.left} left` : '';
       return `<li class="su-row${x.done ? ' is-done' : ''}${isNext ? ' is-next' : ''}${x.locked ? ' is-locked' : ''}"><span class="tl-ring" style="--p:${x.done ? 100 : 0}" aria-hidden="true"><span class="tl-ring-in">${x.done ? '\u2713' : k + 1}</span></span><div class="su-m"><h3>${esc(x.label)}${state ? ` <span class="su-p">${esc(state)}</span>` : ''}</h3><p class="su-c">${esc(x.count)}</p>${isNext ? `<p class="su-t">${esc(x.what)}</p>` : ''}${extra}</div><div class="su-a">${act}</div></li>`;
@@ -1111,7 +1111,7 @@
   /* ── actions ──────────────────────────────────────────────────────────────────────────────────────────── */
   U.on('p7:worklevel', (el) => { const key = dget(el, 'plant'); const r = call(() => V().setWorkLevel(key, Number(dget(el, 'level'))), { ok: false }); say(r.ok ? (r.level >= 3 ? 'Every task is back.' : `Work level set. ${pl(r.leftOut, 'task')} left out${r.kept ? `, ${r.kept} kept because no alert watches the equipment` : ''}. Alerts are not affected.`) : esc(r.error || 'That did not work.')); });
   U.on('p7:worklevel-keep', (el) => { const key = dget(el, 'plant'); const w = call(() => V().workLevel(key), null); if (!w) return; const keep = dget(el, 'keep') === '1'; const r = call(() => V().setWorkLevel(key, w.level, { keepUnwatched: keep }), { ok: false }); say(r.ok ? (keep ? 'Routine work stays wherever no alert watches the equipment.' : `Routine work is now left out there too: ${pl(r.leftOut, 'task')} left out in all.`) : 'That did not work.'); });
-  U.on('p7:people-sample', (el) => { const key = dget(el, 'plant'); const r = call(() => V().addSamplePeople(key), { ok: false }); say(r.ok ? 'Added a sample Operator and a sample Lead, each with a verified phone. In the product they come from the User Center.' : 'That did not work.'); });
+  U.on('p7:people-sample', (el) => { const key = dget(el, 'plant'); const r = call(() => V().addSamplePeople(key), { ok: false }); say(r.ok ? 'Added a sample Operator and a sample Lead, each reached on WhatsApp. Rename or change them under User Center, People.' : 'That did not work.'); });
   U.on('p7:scada-fix', () => { U.toast('Fix it in the Visualization, then read again: the console never edits what the Visualization sends.'); return false; });
   U.on('p7:scada-accept', (el) => {
     const key = dget(el, 'plant'); const type = dget(el, 'type');
