@@ -1,0 +1,77 @@
+/* v8 · v8.css: what is new or changed in v8. Earlier style sheets are left as they were. */
+
+/* the sample clock's bar: it belongs to the prototype, not to the product, so it sits apart at the foot of the page */
+body { padding-bottom: 46px; }
+.demo-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-height: 40px; padding: 5px 24px; background: var(--surface-2); border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-3); }
+.demo-bar b { color: var(--ink-2); font-weight: 600; }
+.demo-btns { margin-left: auto; display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.demo-bar .tb-btn { padding: 3px 10px; font-size: 12.5px; }
+@media (max-width: 760px) {
+  body { padding-bottom: 78px; }
+  .demo-bar { padding: 6px 12px; }
+  .demo-what { display: none; }
+  .demo-btns { margin-left: 0; }
+}
+
+/* ── v8: a message as it lands on a phone ───────────────────────────────────────────────────────────── */
+.mb { max-width: 420px; border-radius: 10px 10px 10px 2px; padding: 9px 11px 8px; background: #e7f7dc; border: 1px solid #cfe9c0; color: #14261a; font-size: 13.5px; line-height: 1.45; box-shadow: 0 1px 0 rgba(0, 0, 0, .04); }
+.mb-sms { background: #eef1f5; border-color: #dfe4ea; color: #1c2430; }
+.mb-email { background: #fff; border-color: var(--line, #dfe3e8); border-radius: 6px; color: var(--ink, #1c2430); max-width: 560px; }
+.mb-call { background: #fff7e6; border-color: #f1ddb0; color: #3d2f0a; }
+.mb-call::before { content: "Phone call · "; font-weight: 600; }
+.mb-subj { font-weight: 600; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line, #dfe3e8); }
+.mb-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(0, 0, 0, .08); }
+.mb-btn { flex: 1 1 120px; text-align: center; padding: 6px 8px; border-radius: 6px; background: #fff; border: 1px solid rgba(0, 0, 0, .12); color: #0b6bcb; font: inherit; font-weight: 600; font-size: 13px; }
+button.mb-btn { cursor: pointer; }
+button.mb-btn:hover { background: #f2f8ff; }
+.mb-foot { margin-top: 6px; font-size: 11.5px; opacity: .7; }
+
+/* an issue: told so far, and who is next */
+.t8-steps { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 10px; }
+.t8-step { border-left: 3px solid var(--line, #dfe3e8); padding: 0 0 0 10px; }
+.t8-h { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.t8-at { color: var(--muted, #667085); font-size: 12px; font-variant-numeric: tabular-nums; }
+.t8-ppl { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
+.t8-ppl li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.t8-who { font-weight: 600; }
+.t8-role { color: var(--muted, #667085); font-size: 12px; }
+.t8-how { color: var(--muted, #667085); font-size: 12.5px; margin-left: auto; text-align: right; }
+.t8-msg { margin-top: 6px; }
+.t8-msg > summary { cursor: pointer; font-size: 12.5px; color: var(--link, #0b6bcb); }
+.t8-msg .mb { margin-top: 6px; }
+.t8-next { margin: 4px 0 10px; padding: 8px 10px; border-radius: 6px; background: var(--bg-soft, #f5f7fa); font-size: 13px; }
+.t8-next.is-paused { background: #eef7ee; }
+.t8-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+
+/* a plant's Messages page */
+.t8-tbl th[scope="row"] { white-space: nowrap; }
+.t8-tbl .t8-role { display: block; font-weight: 400; }
+.t8-p { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--link, #0b6bcb); cursor: pointer; text-align: left; }
+.t8-tbl tr.is-on th, .t8-tbl tr.is-on td { background: #f2f8ff; }
+.t8-tbl td.num, .t8-tbl th.num, .uc-load-t .num { text-align: right; font-variant-numeric: tabular-nums; }
+.t8-hot { color: #b42318; font-weight: 700; }
+.t8-warn { color: #b42318; }
+.t8-of { color: var(--muted, #667085); font-size: 12.5px; }
+.t8-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.t8-item { padding: 9px 0; border-top: 1px solid var(--line, #dfe3e8); }
+.t8-item:first-child { border-top: 0; padding-top: 0; }
+.t8-il { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 13px; }
+.t8-ib { margin-top: 4px; font-size: 13.5px; line-height: 1.45; max-width: 76ch; }
+
+/* the User Center: the day's work, the messages */
+.uc-day td { vertical-align: top; }
+.uc-day-w { display: block; margin-top: 5px; color: var(--muted, #667085); font-size: 12.5px; line-height: 1.4; max-width: 44ch; }
+.uc-rules { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 5px; font-size: 13.5px; line-height: 1.45; max-width: 86ch; }
+.uc-ms { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.uc-m { min-width: 0; }
+.uc-m-h { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; margin-bottom: 6px; font-size: 13px; }
+.uc-m-to { color: var(--muted, #667085); }
+.uc-m-sms { margin-top: 6px; }
+.uc-m-sms > summary { cursor: pointer; font-size: 12.5px; color: var(--link, #0b6bcb); }
+.uc-m-sms .mb { margin-top: 6px; }
+.uc-gap { margin: 8px 0 0; font-size: 13px; }
+.t8-step.is-missed { border-left-color: #e2b23a; }
+.t8-miss { margin: 4px 0 0; font-size: 13px; line-height: 1.45; }
+.t8-of { padding-left: 14px; }
+.t8-alarm { display: block; font-size: 12px; color: var(--muted, #667085); }
+.uc-warn { margin: 10px 0 0; }

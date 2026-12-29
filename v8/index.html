@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloseTheLoop v8</title>
+<meta name="description" content="CloseTheLoop v8: who is told, once, with one thing to do. The configuration console, the phone screens and the messages, cut down to what a plant's people use.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f7f8f6; --surface: #ffffff; --surface-2: #f3f5f3;
+    --line: #e6e9e6; --line-2: #d5dbd7;
+    --ink: #25302e; --ink-2: #4e5a57; --ink-3: #7b8784;
+    --accent: #3f7d74; --accent-strong: #2e5e57; --accent-tint: #eaf3f0;
+    --warn-ink: #81611d; --warn-tint: #faf3e2;
+    --bad-ink: #8f3f38; --bad-tint: #f8ebe9;
+    --wa: #e7f7dc; --wa-line: #cfe9c0;
+    --font: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    --r: 10px; --r-lg: 14px;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 20px; }
+  body { margin: 0; font: 400 16px/1.6 var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent-strong); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -.01em; }
+
+  .top { background: var(--surface); border-bottom: 1px solid var(--line); padding-block: 48px 40px; }
+  .eyebrow { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-strong); font-weight: 700; }
+  .top h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.12; margin: 10px 0 14px; max-width: 20ch; font-weight: 700; letter-spacing: -.02em; }
+  .top .sub { font-size: 18px; color: var(--ink-2); max-width: 64ch; margin: 0; }
+  .cta { margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .cta a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 9px; font-weight: 600; font-size: 15px; text-decoration: none; }
+  .cta a.p { background: #33504c; color: #fff; }
+  .cta a.p:hover { background: #283f3c; }
+  .cta a.s { border: 1px solid var(--line-2); color: var(--ink-2); background: var(--surface); }
+  .cta a.s:hover { border-color: var(--accent); color: var(--accent-strong); }
+
+  main { padding-block: 8px 80px; }
+  section { margin-top: 44px; }
+  section > h2 { font-size: 24px; margin: 0 0 6px; }
+  section > .lede { margin: 0 0 18px; color: var(--ink-2); max-width: 68ch; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 18px 16px; min-width: 0; }
+  .card h3 { margin: 0 0 6px; font-size: 16.5px; }
+  .card p { margin: 0; color: var(--ink-2); font-size: 15px; }
+  .card p + p { margin-top: 8px; }
+  .card .who { display: block; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: var(--accent-strong); margin-bottom: 6px; }
+  .card a.go { display: inline-block; margin-top: 10px; font-weight: 600; font-size: 14.5px; }
+
+  /* how a person is told: a day, drawn */
+  .day { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px; display: grid; gap: 14px; }
+  .lane { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .lane > b { font-size: 14px; padding-top: 6px; }
+  .lane > b small { display: block; font-weight: 400; color: var(--ink-3); font-size: 12.5px; }
+  .msgs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .m { background: var(--wa); border: 1px solid var(--wa-line); border-radius: 10px 10px 10px 2px; padding: 7px 10px; font-size: 13.5px; line-height: 1.4; max-width: 34ch; }
+  .m time { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); margin-bottom: 2px; }
+  .m.none { background: var(--surface-2); border-color: var(--line); color: var(--ink-3); border-radius: 10px; }
+  .m.em { background: var(--bad-tint); border-color: #ecc9c5; }
+  .day-n { margin: 0; font-size: 14px; color: var(--ink-2); }
+
+  ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 7px; color: var(--ink-2); font-size: 15px; }
+  ul.plain b { color: var(--ink); }
+  .two { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+  .out h3 { color: var(--bad-ink); }
+  .calls li::marker { color: var(--warn-ink); }
+  .note { margin: 16px 0 0; padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--accent-tint); border-radius: 0 var(--r) var(--r) 0; font-size: 14.5px; color: var(--ink-2); max-width: 76ch; }
+  footer { border-top: 1px solid var(--line); padding-block: 22px 40px; color: var(--ink-3); font-size: 13.5px; }
+  footer p { margin: 0 0 6px; max-width: 80ch; }
+  @media (max-width: 560px) { .lane { grid-template-columns: 1fr; gap: 4px; } .lane > b { padding-top: 0; } }
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <div class="eyebrow">CloseTheLoop · v8</div>
+  <h1>The right person, told once, with one thing to do.</h1>
+  <p class="sub">A treatment plant's readings and routine work turn into messages. v8 is the build where every message, every screen and every setting was held to one test: does the person at the plant need it to act? What passed is here. The rest was taken out.</p>
+  <div class="cta">
+    <a class="p" href="user/index.html">On the phone</a>
+    <a class="s" href="prototype.html#/plants">The console</a>
+    <a class="s" href="prototype.html#/users?view=messages">The messages</a>
+    <a class="s" href="prototype.html#/p/manesar/messages">What a plant's people were sent</a>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+<section aria-labelledby="who-h">
+  <h2 id="who-h">Three people, three jobs</h2>
+  <p class="lede">The same plant is seen by the person who does the work, the person who sets it up, and the client who pays for it.</p>
+  <div class="grid">
+    <div class="card"><span class="who">At the plant</span><h3>The action comes first</h3><p>A message says what happened, where, and what to do, and can be answered from the message: I am on it, or I need help. The phone opens on one thing to do. Where the library holds questions, an issue asks them one at a time and lands on the cause and its fix; where it does not, it lists the causes.</p><a class="go" href="user/index.html#live">Try the phone</a></div>
+    <div class="card"><span class="who">Setting a plant up</span><h3>Decide the exceptions only</h3><p>The library brings the alerts, the tasks and the limits. One table says who is told about an issue; five settings and two times of day say who gets the day's work. Before a plant goes live it shows what its alerts on trial would have sent to each person.</p><a class="go" href="prototype.html#/users">The User Center</a></div>
+    <div class="card"><span class="who">The client</span><h3>How the plant stands</h3><p>A client is told about an Emergency, and when it closes, and gets an email when a Major or a Minor is overdue. On the phone they see what is open, since when, and whether the team is on it. Nothing to do, and nothing about routine work.</p><a class="go" href="user/index.html#s-client">What a client sees</a></div>
+  </div>
+</section>
+
+<section aria-labelledby="day-h">
+  <h2 id="day-h">One day, as each person gets it</h2>
+  <p class="lede">Wednesday 28 October at a plant with eight places of routine work, one of them left from the day before, and one Major issue at 10:10 that nobody starts. This is every message of the day.</p>
+  <div class="day">
+    <div class="lane"><b>Operator<small>does the work</small></b><div class="msgs">
+      <div class="m"><time>07:00</time>Today at the plant. Places with work due: 7. Left from before: 1. Open issues: 0. Start with UF-1.</div>
+      <div class="m em"><time>10:10 · and the alarm</time>Major issue at TWT. The issue: Level high. Start work within 8 hours and fix it within 1 day.</div>
+      <div class="m"><time>15:00</time>Afternoon check for the plant. Places past their time today: 3. Next is SC-1.</div>
+    </div></div>
+    <div class="lane"><b>Lead<small>hears when it slips</small></b><div class="msgs">
+      <div class="m"><time>07:00</time>Late work at the plant. Places waiting: 1. Added today: UF-1.</div>
+      <div class="m em"><time>10:10 · and the alarm</time>Major issue at TWT. The issue: Level high.</div>
+      <div class="m"><time>18:10</time>Nobody has started Level high at TWT. It must be fixed by Thu 29 Oct, 10:10, so send someone now.</div>
+    </div></div>
+    <div class="lane"><b>Senior Lead</b><div class="msgs">
+      <div class="m em"><time>10:10</time>Major issue at TWT. The issue: Level high.</div>
+      <div class="m none">Nothing about routine work: none of it is twice late. If the issue is still not fixed at 10:10 the next day, the Senior Lead is told then.</div>
+    </div></div>
+    <div class="lane"><b>Client</b><div class="msgs">
+      <div class="m none">Nothing. A client is told of an Emergency when it opens, and gets an email if a Major or a Minor is overdue.</div>
+    </div></div>
+    <p class="day-n">The eight places hold nineteen jobs. Told job by job, the Operator's morning alone would have been nineteen messages, before a single reminder.</p>
+  </div>
+</section>
+
+<section aria-labelledby="rules-h">
+  <h2 id="rules-h">The rules behind it</h2>
+  <div class="two">
+    <div class="card"><h3>About an issue</h3><ul class="plain">
+      <li><b>Three severities</b>, Caution, Minor and Major, and <b>Emergency as an optional mark</b> on an alert. An alert on one reading that is marked opens on the first reading past its line, and reaches more people, faster.</li>
+      <li><b>Four moments, each told once:</b> it opens, nobody has started it, it is overdue, it is twice overdue. Nothing repeats after that.</li>
+      <li><b>Every moment is kept on the issue with the names</b>, so anyone can see who knew, and when.</li>
+      <li><b>A late moment is told only while the reading is past its limits.</b> One that falls due while the reading is back inside waits for the next crossing. The clock counts again from a step up in severity, and two moments never fall together. An Emergency that nobody has started is told on time, whatever the reading does.</li>
+      <li><b>A started issue ends.</b> If its reading has stayed back inside its limits for a day it closes by itself, and the next crossing opens a new issue.</li>
+      <li><b>A message can be answered.</b> "I am on it" starts the issue in that person's name. "I need help" tells the level above at once: an Operator's call reaches the Leads, a Lead's call the Senior Lead.</li>
+      <li><b>A Major or an Emergency says when it closes</b>, to everyone who was told: on WhatsApp or SMS if that is how they were reached, otherwise by email or in the app.</li>
+    </ul></div>
+    <div class="card"><h3>About routine work</h3><ul class="plain">
+      <li><b>It follows the day.</b> One message in the morning, one check in the afternoon only when work that fell due earlier that day is not done. Nothing else reminds.</li>
+      <li><b>Jobs in one place are one visit</b>, and the day's visits are one message. An Operator gets two a day at most, however many jobs fall due, plus one for each task a reading raises.</li>
+      <li><b>Late is one rule:</b> not done a fifth of its interval after it was due, never more than 7 days.</li>
+      <li><b>A Lead is told once about a place</b>, the morning after its work became late, and never before an Operator has had it in a morning message. Every place added is named, and the count is of places. A Senior Lead is told once, when it is twice late.</li>
+      <li><b>Criticality belongs to the process.</b> It orders the work, and sends late work on a Critical process to the Lead the same afternoon. It sets no times.</li>
+      <li><b>Work a reading raises</b> is told to the Operator at once, on its own.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section aria-labelledby="new-h">
+  <h2 id="new-h">What changed since v7/11</h2>
+  <div class="two">
+    <div class="card"><h3>Added</h3><ul class="plain">
+      <li><b>The messages themselves:</b> sixteen WhatsApp and SMS messages and a call in four languages, and four emails in English, as they land on a phone. <a href="prototype.html#/users?view=messages">See them</a></li>
+      <li><b>A plant's Messages page:</b> what each person was sent, day by day, and for a plant being set up what its alerts on trial would have sent. <a href="prototype.html#/p/vedanta/messages">A plant being set up</a></li>
+      <li><b>"Told so far, and who is next"</b> on every issue, with the message that went out. <a href="prototype.html#/p/manesar/issue/is_3h">An open issue</a></li>
+      <li><b>Answers from the message, the alarm screen, a closing line, a warning when a row of the table reaches nobody at a plant.</b></li>
+      <li><b>On the phone:</b> one question at a time to find the cause, "I need help", a reason for "Not a real problem", "Something else" when reporting, and a screen for the client.</li>
+      <li><b>A video on a fix step</b>, where real footage of the job was found.</li>
+    </ul></div>
+    <div class="card out"><h3>Taken out</h3><ul class="plain">
+      <li><b>The task table of 60 drop-downs and 12 hours</b>, and the reminder that repeated with no end. Five settings and two times of day replace it.</li>
+      <li><b>Criticality as a second scale to set and to read:</b> the role of equipment in its step, the "confirm the role" gap, the hours per criticality, the chips on an Operator's rows. It is set on the process, and its equipment follows; one piece can be kept at its type's own value by hand, with a reason.</li>
+      <li><b>Two of the six places in the top bar.</b> Flows are part of the Library; a plant's drawing is reached from the plant.</li>
+      <li><b>From an Operator's screens:</b> count tiles, stage and kind-of-work chips, sensor codes, filter rows on short lists, the floating button.</li>
+      <li><b>Everything that belonged to the study of the design:</b> decision cards, version switches, the story panel, role pickers.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section aria-labelledby="calls-h">
+  <h2 id="calls-h">Calls made in this build, to confirm</h2>
+  <p class="lede">Each of these was a choice. Any of them can be changed without touching the rest.</p>
+  <div class="card"><ul class="plain calls">
+    <li><b>Routine work by the day</b>, in place of the ladder of reminders. The two times, 07:00 and 15:00, are one setting for every plant.</li>
+    <li><b>Late is capped at 7 days.</b> A yearly job was "late" only after 73 days before.</li>
+    <li><b>A Major or an Emergency closes with one line to everyone who was told.</b> A Minor closes quietly; the User Center can change each.</li>
+    <li><b>A late moment waits for the reading.</b> "Not started", "overdue" and "twice overdue" are told only while the reading is past its limits, so nobody is chased about a reading that came back.</li>
+    <li><b>A started issue closes by itself</b> once its reading has stayed back inside its limits for a day, with its starter's name and no cause. The time is one day for every severity.</li>
+    <li><b>"I need help" goes one level up.</b> It is the meaning of the button, not a setting. Handing an issue to the Lead on the phone sends the same message.</li>
+    <li><b>A Site Admin and a Client viewer are never called and never get the alarm.</b></li>
+    <li><b>Every Operator of a plant gets the day's message.</b> Shifts and quiet hours are not in this build.</li>
+    <li><b>How a Senior Lead is told when an issue opens:</b> on WhatsApp for a Major, in the app and by email for a Minor.</li>
+    <li><b>A way is offered only where a message exists.</b> An email for two moments of an issue, when it opens and when it is overdue, besides the closing line and the morning list of Cautions. A phone call for one: an Emergency when it opens. A Caution in the app and by email only. A Client viewer on WhatsApp only when an Emergency opens.</li>
+    <li><b>A person with no verified phone is told in the app</b>, and is never recorded as called. The person who reports a problem is not told about it.</li>
+    <li><b>The Hindi, Marathi and Tamil of the messages are first drafts.</b> They need a native reader before they are submitted to WhatsApp.</li>
+  </ul></div>
+  <p class="note">Earlier builds are untouched. v7/11 is where this one started: <a href="../v7/11/index.html">v7/11</a>.</p>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <p>Manesar STP, Bawal WTP and Vedanta ETP are sample plants. DigitalPaani's layout is its real drawing; its readings are samples. Nothing here sends a message: the pages show what would be sent.</p>
+  <p>The console keeps a sample clock at the foot of each page. Move it on to see issues open, steps fall due and the day's messages go out.</p>
+</div></footer>
+
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On the phone · CloseTheLoop v8</title>
+<meta name="description" content="What a plant's people see on the phone, and the message that brings them there.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="user.css?v=16">
+<link rel="stylesheet" href="watch.css?v=5">
+<link rel="stylesheet" href="../assets/v8.css?v=5">
+</head>
+<body>
+
+<header class="pg-top"><div class="pg-wrap">
+  <div class="pg-eyebrow">CloseTheLoop · v8 · On the phone</div>
+  <h1>What the plant's people see.</h1>
+  <p class="pg-sub">A message brings a person to the phone, and the phone opens on the one thing to do. These are the screens of the Operator who does the work, the Lead who hears when it slips, and the client who only wants to know how the plant stands. Nothing on them is typed in for the screen: each is drawn from the plant's set-up in the console.</p>
+  <div class="pg-cta">
+    <a class="p" href="#live">Try the phone</a>
+    <a href="../prototype.html#/users?view=messages">The messages</a>
+    <a href="../prototype.html#/plants">The console</a>
+    <a href="../index.html">About v8</a>
+  </div>
+</div></header>
+
+<main class="pg-wrap">
+
+<section class="pg-new" aria-labelledby="new8-h">
+  <h2 id="new8-h">What these screens hold to</h2>
+  <ul>
+    <li><b>The action comes first.</b> An issue opens on what happened and what to do about it: Start working on it, I need help, or Not a real problem. Who was told and what happens next is one tap below.</li>
+    <li><b>One pill, three facts.</b> A row says what, where and one state. An issue from an alert marked Emergency says Emergency, in place of Major. Stage, criticality, kind of work and sensor codes are not on an Operator's rows.</li>
+    <li><b>One question at a time.</b> Starting an issue asks the library's own questions and lands on the cause and its fix. A person who already knows the cause can pick it.</li>
+    <li><b>Home by role.</b> An Operator: one thing first, then today. A Lead: what was handed over and what is past its time first, then what is open. A Senior Lead: their plants first. A client: how the plant stands, and nothing to do.</li>
+    <li><b>Work by the day.</b> Today's work is one list. Jobs in one place are one visit. Late is one word.</li>
+    <li><b>A way out of every list.</b> "Not a real problem" asks why, and an Operator's answer on a Major or an Emergency goes to the Lead to confirm. "None of these" and "Something else" are always there.</li>
+  </ul>
+</section>
+
+<div class="pg-state" id="us-state" aria-live="polite"></div>
+<div class="pg-changed" id="us-changed" hidden><span>The plant's set-up changed in the console since this page was drawn.</span><button type="button" class="pg-btn" onclick="location.reload()">Draw it again</button></div>
+
+<div id="us-root">
+<section class="pg-live" id="live" aria-label="The live phone">
+  <div class="us-ph"><div class="us-app" id="us-live"></div><p class="pg-miss" id="us-miss" hidden></p></div>
+  <div class="pg-side">
+    <h2>The live phone</h2>
+    <p>Tap through it as the person would. What you do here stays on this page; it is not written to the plant.</p>
+    <div class="pg-card">
+      <div class="pg-ctl">
+        <div class="pg-f"><span>Signed in as</span><span class="pg-seg" role="group" aria-label="Signed in as"><button type="button" data-role="op" aria-pressed="true">Operator</button><button type="button" data-role="lead" aria-pressed="false">Lead</button><button type="button" data-role="senior" aria-pressed="false">Senior Lead</button><button type="button" data-role="client" aria-pressed="false">Client viewer</button></span></div>
+        <div class="pg-f"><span>Plants assigned to them</span><span class="pg-seg" role="group" aria-label="Plants assigned to them"><button type="button" data-many="0" aria-pressed="true">One</button><button type="button" data-many="1" aria-pressed="false">Several</button></span></div>
+        <label>Language<select id="us-lang" aria-label="Language of the screens"></select></label>
+      </div>
+    </div>
+    <div class="pg-card">
+      <span class="pg-k">The message that brings them here</span>
+      <div id="us-msg"></div>
+    </div>
+    <div class="pg-card">
+      <span class="pg-k">Jump the phone to</span>
+      <div class="pg-jumps">
+        <button type="button" class="pg-btn" data-jump="today">1 · Today</button>
+        <button type="button" class="pg-btn" data-jump="alarm">2 · The alarm</button>
+        <button type="button" class="pg-btn" data-jump="issueOpen">3 · An issue</button>
+        <button type="button" class="pg-btn" data-jump="issueCauses">4 · Find the cause</button>
+        <button type="button" class="pg-btn" data-jump="fixStep">5 · The fix</button>
+        <button type="button" class="pg-btn" data-jump="vidOn">5b · A video on a fix step</button>
+        <button type="button" class="pg-btn" data-jump="taskStart">6 · A task</button>
+        <button type="button" class="pg-btn" data-jump="lead">7 · The Lead</button>
+        <button type="button" class="pg-btn" data-jump="client">8 · The client</button>
+        <button type="button" class="pg-btn" data-jump="plants">9 · Several plants</button>
+        <button type="button" class="pg-btn" data-jump="search">10 · Find it</button>
+        <button type="button" class="pg-btn" data-jump="ask">11 · Ask</button>
+        <button type="button" class="pg-btn" data-jump="lang">12 · Language</button>
+        <button type="button" class="pg-btn q" data-reset="1">Start again</button>
+      </div>
+    </div>
+    <div class="pg-card">
+      <span class="pg-k">Where this screen is set</span>
+      <div id="us-drives"></div>
+    </div>
+  </div>
+</section>
+
+<div id="us-gallery"></div>
+
+<section class="pg-lib" id="s-lib" aria-labelledby="lib-h">
+  <header><h2 id="lib-h">Which fix steps have a video</h2><p id="wt-sum"></p><p>Tap any picture to play its video here.</p></header>
+  <div class="pg-card pg-vid-t" id="wt-jobs"></div>
+  <header><h2>One fix, step by step</h2><p>Pick any fix flow of the library to see which of its steps show a video, and which video. A step is matched by its own words; a fix that is one job from start to finish shows that job's video on every step.</p></header>
+  <div class="pg-lib-b">
+    <div class="pg-card">
+      <label class="pg-lib-f">Fix flow<select id="wt-pick" aria-label="Fix flow"></select></label>
+      <p class="pg-ctl-n" id="wt-about"></p>
+      <div class="pg-jumps"><button type="button" class="pg-btn" id="wt-prev">Previous fix</button><button type="button" class="pg-btn" id="wt-next">Next fix</button><a class="pg-btn" id="wt-open" href="../prototype.html#/flows">Open the flow in the console</a></div>
+    </div>
+    <div class="pg-card" id="wt-how"></div>
+  </div>
+</section>
+</div>
+
+<section class="pg-notes" aria-label="Notes">
+  <div class="pg-card">
+    <h2>Words on these screens</h2>
+    <dl>
+      <div><dt>Unit process</dt><dd>Process</dd></div>
+      <div><dt>Overdue</dt><dd>Late</dd></div>
+      <div><dt>Major, with an Emergency mark</dt><dd>Emergency</dd></div>
+      <div><dt>False alarm</dt><dd>Not a real problem</dd></div>
+      <div><dt>Sensors</dt><dd>Readings here</dd></div>
+    </dl>
+    <p style="margin:10px 0 0;color:var(--ink-2)">Stage means one of the six stages. The console keeps saying unit process.</p>
+  </div>
+  <div class="pg-card">
+    <h2>What the assistant is here</h2>
+    <ul>
+      <li>It knows one plant, reads only, and says where each answer came from.</li>
+      <li>There is no language model behind it in this prototype: a question is matched to one of seventeen things it can answer. The product would put a model in the same place, held to the same data and the same rule of reading only.</li>
+    </ul>
+  </div>
+  <div class="pg-card">
+    <h2>Not built here</h2>
+    <ul>
+      <li>Sign-in, and who is assigned to which plant. The switches beside the phone stand in for it.</li>
+      <li>A plant's own open issues on the phone: every plant shows the same set of sample issues here, so each kind of screen can be tried. The console holds the real ones.</li>
+      <li>Shifts: every Operator of a plant gets the day's message.</li>
+      <li>Voice, for search or for the assistant.</li>
+      <li>Loading and no-signal states.</li>
+      <li>A typed note on "None of these" and on "I need help".</li>
+    </ul>
+  </div>
+</section>
+
+<footer class="pg-foot">
+  <p>Sample values: due times, the reading that fires and how long ago an issue opened are made up for the walk-through. Translations are first drafts and have not been read by a native speaker. <span id="us-loaded"></span></p>
+</footer>
+</main>
+
+<script>window.V7_NO_V6_SHELL = true; window.V7_VARIANT = '1'; window.V7_BUILD = '3';</script>
+<script src="loader.js?v=20"></script>
+</body>
+</html>
